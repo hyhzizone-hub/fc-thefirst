@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
   <title>FC 더퍼스트</title>
   <meta name="theme-color" content="#0a0a0a">
   <link rel="manifest" href="manifest.webmanifest">
@@ -54,6 +54,19 @@
     // 앱 화면에서 오는 요청만 처리하고, 이 페이지(주소)의 저장소에 로그인 정보를 보관합니다.
     (function () {
       var KEY = 'fc_user_shell';
+      var zoomTarget = null, lastZoom = 1;
+      function sendZoom() {
+        var sc = (window.visualViewport && window.visualViewport.scale) || 1;
+        if (!zoomTarget) return;
+        try { zoomTarget.win.postMessage({ fcType: 'zoom', scale: sc }, zoomTarget.origin); } catch (x) {}
+        lastZoom = sc;
+      }
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', function () {
+          var sc = window.visualViewport.scale || 1;
+          if (Math.abs(sc - lastZoom) > 0.02) sendZoom();
+        });
+      }
       window.addEventListener('message', function (e) {
         // 구글 앱 화면(googleusercontent.com)에서 온 메시지만 허용
         if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
@@ -67,6 +80,10 @@
             localStorage.setItem(KEY, JSON.stringify(d.user));
           } else if (d.fcType === 'clear') {
             localStorage.removeItem(KEY);
+          } else if (d.fcType === 'zoomHello') {
+            // 화면 확대 상태를 앱에 알려줌 (확대 중에는 앱이 옆으로 밀기·당겨서 새로고침을 쉬도록)
+            zoomTarget = { win: e.source, origin: e.origin };
+            sendZoom();
           }
         } catch (x) {}
       });
