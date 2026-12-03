@@ -5,6 +5,11 @@
   var ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/;
   var SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
   var messaging = null, loading = null;
+  // 사용자가 앱에서 직접 알림을 끈 기기 표시. 폰 권한은 '허용'으로 남아 있어서,
+  // 이 표시가 없으면 다음 접속 때 새 알림 주소가 만들어져 저절로 다시 켜짐.
+  var OFF_KEY = 'fc_push_off';
+  function isOff() { try { return localStorage.getItem(OFF_KEY) === '1'; } catch (e) { return false; } }
+  function setOff(v) { try { if (v) localStorage.setItem(OFF_KEY, '1'); else localStorage.removeItem(OFF_KEY); } catch (e) {} }
 
   function supported() {
     return okCfg && 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window;
@@ -41,7 +46,7 @@
     try { s.standalone = (window.navigator.standalone === true) || window.matchMedia('(display-mode: standalone)').matches; } catch (e) {}
     if (!s.supported) return Promise.resolve(s);
     s.permission = Notification.permission;
-    if (s.permission !== 'granted') return Promise.resolve(s);
+    if (s.permission !== 'granted' || isOff()) return Promise.resolve(s);
     return getToken().then(function (t) { s.token = t || null; return s; }, function () { return s; });
   }
 
@@ -66,6 +71,7 @@
       Promise.resolve(p).then(function (perm) {
         if (perm !== 'granted') return done({ fcType: 'push-token', ok: false, error: 'denied' });
         return getToken().then(function (t) {
+          if (t) setOff(false);
           done({ fcType: 'push-token', ok: !!t, token: t || null, error: t ? '' : 'notoken' });
         });
       }).catch(function (e) {
@@ -85,6 +91,7 @@
       askPermission(reply);
     } else if (d.fcType === 'push-disable') {
       if (!supported()) return reply({ fcType: 'push-status', supported: false });
+      setOff(true);
       sdk().then(function (m) { return m.deleteToken(); }).catch(function () {}).then(function () { reply({ fcType: 'push-status', supported: true, permission: Notification.permission, token: null, standalone: true }); });
     }
   });
