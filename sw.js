@@ -26,15 +26,29 @@ try {
   }
 } catch (e) {}
 
+// 앱(홈 화면 설치본)으로 열린 화면 목록. 크롬 탭은 여기에 없음.
+var appClients = {};
+self.addEventListener('message', function (e) {
+  var d = e.data || {};
+  if (d.fcMode && e.source && e.source.id) {
+    if (d.fcMode === 'standalone') appClients[e.source.id] = true;
+    else delete appClients[e.source.id];
+  }
+});
+
 // 알림을 누르면 앱 열기
+// - 이미 앱이 열려 있으면 그 화면으로
+// - 아니면 앱 주소를 새로 열기 (설치된 폰에서는 크롬 대신 앱으로 열림)
+// - 크롬 탭으로 열어 둔 화면은 고르지 않음
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
+  var url = new URL('./', self.registration.scope).href;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
       for (var i = 0; i < list.length; i++) {
-        if ('focus' in list[i]) return list[i].focus();
+        if (appClients[list[i].id] && 'focus' in list[i]) return list[i].focus();
       }
-      return self.clients.openWindow('./');
+      return self.clients.openWindow(url);
     })
   );
 });

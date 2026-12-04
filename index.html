@@ -47,7 +47,18 @@
     });
     f.src = EXEC_URL;
 
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+      // 이 화면이 '앱(홈 화면 설치본)'인지 크롬 탭인지 서비스워커에 알려 줌 (알림을 누를 때 앱 쪽을 고르려고)
+      var tellMode = function () {
+        var app = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+        var sw = navigator.serviceWorker.controller;
+        if (sw) sw.postMessage({ fcMode: app ? 'standalone' : 'browser' });
+      };
+      navigator.serviceWorker.ready.then(tellMode).catch(function () {});
+      navigator.serviceWorker.addEventListener('controllerchange', tellMode);
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') tellMode(); });
+    }
   </script>
     <script>
     // ===== 로그인 정보 보관 (사파리 자동 로그인용) =====
