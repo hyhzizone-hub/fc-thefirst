@@ -111,6 +111,24 @@
 
   var pending = null;
   var inited = false;
+  var lastExitTap = 0;
+
+  // '한 번 더 누르면 종료' 안내 (2초)
+  function exitToast() {
+    var t = document.getElementById('fc-exit-toast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'fc-exit-toast';
+      t.style.cssText = 'position:fixed;left:50%;bottom:calc(72px + env(safe-area-inset-bottom));transform:translateX(-50%);' +
+        'z-index:2147483647;background:rgba(17,17,17,.88);color:#fff;font:600 13px/1.4 system-ui,-apple-system,sans-serif;' +
+        'padding:10px 16px;border-radius:999px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s';
+      t.textContent = '뒤로 버튼을 한 번 더 누르면 종료돼요';
+      document.body.appendChild(t);
+    }
+    t.style.opacity = '1';
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.style.opacity = '0'; }, 2000);
+  }
   // 앱 화면(iframe)이 다 불러와진 뒤에 기록 칸을 쌓아야, iframe이 만드는 이동 기록에 밀리지 않음
   function init() {
     if (inited) return;
@@ -129,8 +147,13 @@
     function finish(handled) {
       if (done) return;
       done = true; pending = null; clearTimeout(timer);
-      if (handled) { try { history.pushState({ fcb: 1 }, ''); } catch (e) {} }
-      else { history.back(); }                                // 첫 화면: 실제로 종료
+      if (handled) { try { history.pushState({ fcb: 1 }, ''); } catch (e) {} return; }
+      // 첫 화면: 2초 안에 한 번 더 누르면 종료, 아니면 안내만
+      var now = Date.now();
+      if (now - lastExitTap < 2000) { history.back(); return; }
+      lastExitTap = now;
+      try { history.pushState({ fcb: 1 }, ''); } catch (e) {}
+      exitToast();
     }
     var timer = setTimeout(function () { finish(false); }, 500);
     pending = finish;
