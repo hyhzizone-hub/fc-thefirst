@@ -1,7 +1,17 @@
 // 껍데기 페이지의 푸시 알림 담당: 앱 화면(iframe)과 postMessage로 대화합니다.
 (function () {
   var C = self.FC_PUSH || {};
-  var okCfg = !!(C.firebase && C.firebase.projectId && C.firebase.projectId !== '여기에' && C.vapidKey && C.vapidKey !== '여기에');
+  var okCfg = false;
+  function readCfg() {
+    C = self.FC_PUSH || {};
+    okCfg = !!(C.firebase && C.firebase.projectId && C.firebase.projectId !== '여기에' && C.vapidKey && C.vapidKey !== '여기에');
+  }
+  readCfg();
+  // 앱을 열 때 통신이 잠깐 끊기면 설정 파일(push-config.js)을 못 받아 '알림 사용 불가'로 보일 수 있어서, 필요할 때 다시 받아 옴
+  function ensureCfg() {
+    if (okCfg) return Promise.resolve();
+    return loadScript('push-config.js?r=' + Date.now()).then(readCfg, function () {});
+  }
   var ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/;
   var SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
   var messaging = null, loading = null;
@@ -42,6 +52,9 @@
     });
   }
   function status() {
+    return ensureCfg().then(status0);
+  }
+  function status0() {
     var s = { fcType: 'push-status', supported: supported(), permission: 'default', token: null, standalone: false };
     try { s.standalone = (window.navigator.standalone === true) || window.matchMedia('(display-mode: standalone)').matches; } catch (e) {}
     if (!s.supported) return Promise.resolve(s);
@@ -87,8 +100,10 @@
     if (d.fcType === 'push-status') {
       status().then(reply);
     } else if (d.fcType === 'push-enable') {
-      if (!supported()) return reply({ fcType: 'push-token', ok: false, error: 'unsupported' });
-      askPermission(reply);
+      ensureCfg().then(function () {
+        if (!supported()) return reply({ fcType: 'push-token', ok: false, error: 'unsupported' });
+        askPermission(reply);
+      });
     } else if (d.fcType === 'push-disable') {
       if (!supported()) return reply({ fcType: 'push-status', supported: false });
       setOff(true);
