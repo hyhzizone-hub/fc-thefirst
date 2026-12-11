@@ -12,6 +12,18 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="FC더퍼스트">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <script>
+    // 카카오톡 안에서 링크를 열면(카톡 내장 브라우저) 알림·자동 로그인이 제대로 안 돼서, 폰 기본 브라우저로 다시 엶
+    // (홈 화면에 앱을 설치했다면 크롬이 앱으로 열어 줌)
+    (function () {
+      try {
+        if (/KAKAOTALK/i.test(navigator.userAgent) && !/fcext=1/.test(location.search)) {
+          var u = location.origin + location.pathname + (location.search ? location.search + '&' : '?') + 'fcext=1' + location.hash;
+          location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <style>
     html, body { margin: 0; height: 100%; background: #0a0a0a; overflow: hidden; }
     #splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
