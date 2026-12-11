@@ -133,10 +133,34 @@
     stale = !activeNow();
   }
 
+  // 알림을 눌러 열었을 때: 해당 메뉴로 이동 (주소의 #go=… 또는 서비스워커가 보낸 메시지)
+  var pendingGo = '';
+  try {
+    var gm = /#go=([^&]+)/.exec(location.hash || '');
+    if (gm) {
+      pendingGo = decodeURIComponent(gm[1]);
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
+  } catch (e) {}
+  function sendGo(tag) {
+    if (!tag) return;
+    if (!appWin) { pendingGo = tag; return; }
+    try { appWin.postMessage({ fcType: 'go', tag: tag }, '*'); } catch (e) {}
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var d = e.data || {};
+      if (d.fcGo) sendGo(String(d.fcGo));
+    });
+  }
+
   window.addEventListener('message', function (e) {
     if (!ORIGIN_OK.test(e.origin)) return;
     var d = e.data || {};
-    if (d.fcType === 'back-hello') appWin = e.source;
+    if (d.fcType === 'back-hello') {
+      appWin = e.source;
+      if (pendingGo) { var g = pendingGo; pendingGo = ''; sendGo(g); }
+    }
     else if (d.fcType === 'back-result' && pending) pending(!!d.handled);
     else if (d.fcType === 'tap' && inited && stale && activeNow()) pushGuard();
   });

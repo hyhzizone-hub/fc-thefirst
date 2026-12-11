@@ -20,7 +20,7 @@ try {
         renotify: true,
         icon: 'icon-192.png',
         badge: 'badge-96.png',
-        data: { url: './' }
+        data: { url: './', tag: d.tag || '' }
       });
     });
   }
@@ -40,13 +40,18 @@ self.addEventListener('message', function (e) {
 // - 이미 앱이 열려 있으면 그 화면으로
 // - 아니면 앱 주소를 새로 열기 (설치된 폰에서는 크롬 대신 앱으로 열림)
 // - 크롬 탭으로 열어 둔 화면은 고르지 않음
+// - 알림 종류(tag)를 넘겨서 앱이 해당 메뉴로 이동하게 함
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
-  var url = new URL('./', self.registration.scope).href;
+  var tag = (event.notification.data && event.notification.data.tag) || event.notification.tag || '';
+  var url = new URL('./', self.registration.scope).href + (tag ? '#go=' + encodeURIComponent(tag) : '');
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
       for (var i = 0; i < list.length; i++) {
-        if (appClients[list[i].id] && 'focus' in list[i]) return list[i].focus();
+        if (appClients[list[i].id] && 'focus' in list[i]) {
+          if (tag) { try { list[i].postMessage({ fcGo: tag }); } catch (e) {} }
+          return list[i].focus();
+        }
       }
       return self.clients.openWindow(url);
     })
