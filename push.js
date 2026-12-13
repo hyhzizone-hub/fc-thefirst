@@ -10,7 +10,23 @@
   // 앱을 열 때 통신이 잠깐 끊기면 설정 파일(push-config.js)을 못 받아 '알림 사용 불가'로 보일 수 있어서, 필요할 때 다시 받아 옴
   function ensureCfg() {
     if (okCfg) return Promise.resolve();
-    return loadScript('push-config.js?r=' + Date.now()).then(readCfg, function () {});
+    // 통신이 불안정할 때를 대비해 최대 3번 (사이에 잠깐 쉬고) 다시 받아 봄
+    var n = 0;
+    function once() {
+      n++;
+      return withTimeout(loadScript('push-config.js?r=' + Date.now()), 6000).then(readCfg, function () {}).then(function () {
+        if (okCfg || n >= 3) return;
+        return new Promise(function (r) { setTimeout(r, 1500); }).then(once);
+      });
+    }
+    return once();
+  }
+  // 응답이 오지 않고 멈춰 있는 경우(통신 끊김 등)를 막기 위한 시간 제한
+  function withTimeout(p, ms) {
+    return new Promise(function (res, rej) {
+      var t = setTimeout(function () { rej(new Error('timeout')); }, ms);
+      Promise.resolve(p).then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
+    });
   }
   var ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/;
   var SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -60,7 +76,16 @@
     if (!s.supported) return Promise.resolve(s);
     s.permission = Notification.permission;
     if (s.permission !== 'granted' || isOff()) return Promise.resolve(s);
-    return getToken().then(function (t) { s.token = t || null; return s; }, function () { return s; });
+    // 알림 서버(구글)에 연결이 안 되면 '꺼짐'으로 보이지 않도록 error를 붙여 알려 줌
+    return withTimeout(getToken(), 12000).then(function (t) {
+      s.token = t || null;
+      if (!t) s.error = 'notoken';
+      return s;
+    }, function (e) {
+      s.error = (e && e.message === 'timeout') ? 'timeout' : 'token';
+      if (!messaging) loading = null;   // SDK를 못 받았으면 다음 시도 때 다시 받게
+      return s;
+    });
   }
 
   // 사용자가 직접 누르는 버튼(제스처)이 있어야 권한 요청이 되므로 껍데기 화면에 버튼을 띄움
