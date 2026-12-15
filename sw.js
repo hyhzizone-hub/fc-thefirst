@@ -1,7 +1,30 @@
 ﻿// 서비스워커: 앱 설치 조건 + 푸시 알림 수신 (캐시 없음, 항상 최신 화면)
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
-self.addEventListener('fetch', function () {});
+// 다른 앱에서 공유로 들어온 사진·글 받기: 잠깐 보관해 두고 앱 화면으로 넘김 (서버로 보내지 않음)
+self.addEventListener('fetch', function (e) {
+  var url = new URL(e.request.url);
+  if (e.request.method === 'POST' && url.pathname.slice(-13) === '/share-target') {
+    e.respondWith((async function () {
+      try {
+        var fd = await e.request.formData();
+        var cache = await caches.open('fc-share-v1');
+        var meta = {
+          title: String(fd.get('title') || ''), text: String(fd.get('text') || ''),
+          url: String(fd.get('url') || ''), at: Date.now()
+        };
+        await cache.put('/__fc_shared_meta__', new Response(JSON.stringify(meta), { headers: { 'Content-Type': 'application/json' } }));
+        var file = fd.get('media');
+        if (file && typeof file === 'object' && file.size) {
+          await cache.put('/__fc_shared_file__', new Response(file, { headers: { 'Content-Type': file.type || 'image/jpeg' } }));
+        } else {
+          await cache.delete('/__fc_shared_file__');
+        }
+      } catch (err) {}
+      return Response.redirect(new URL('./?shared=1', self.registration.scope).href, 303);
+    })());
+  }
+});
 
 try {
   importScripts('push-config.js');

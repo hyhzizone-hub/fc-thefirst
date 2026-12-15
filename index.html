@@ -58,6 +58,9 @@
       }, 300);
     });
     f.src = EXEC_URL;
+    if (/[?&]shared=1/.test(location.search)) {
+      try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+    }
 
     // 휴대전화 자판이 올라오면 보이는 높이만큼 앱 화면을 줄여
     // 입력창이 자판에 가려지지 않게 함 (자판을 닫으면 원래 높이로 돌아옴)
@@ -145,6 +148,34 @@
             } else {
               e.source.postMessage({ fcType: 'clipWritten', id: d.id, error: true }, e.origin);
             }
+          } else if (d.fcType === 'getShare') {
+            // 공유로 들어온 기록이 있으면 앱 화면에 한 번만 전달하고 지움
+            (async function () {
+              var share = null;
+              try {
+                var cache = await caches.open('fc-share-v1');
+                var mr = await cache.match('/__fc_shared_meta__');
+                if (mr) {
+                  share = await mr.json();
+                  if (Date.now() - (share.at || 0) > 10 * 60 * 1000) share = null;
+                  else {
+                    var fr = await cache.match('/__fc_shared_file__');
+                    if (fr) {
+                      var blob = await fr.blob();
+                      share.image = await new Promise(function (res) {
+                        var rd = new FileReader();
+                        rd.onload = function () { res(rd.result); };
+                        rd.onerror = function () { res(''); };
+                        rd.readAsDataURL(blob);
+                      });
+                    }
+                  }
+                  await cache.delete('/__fc_shared_meta__');
+                  await cache.delete('/__fc_shared_file__');
+                }
+              } catch (x) {}
+              try { e.source.postMessage({ fcType: 'share', share: share }, e.origin); } catch (x) {}
+            })();
           } else if (d.fcType === 'zoomHello') {
             // 화면 확대 상태를 앱에 알려줌 (확대 중에는 앱이 옆으로 밀기·당겨서 새로고침을 쉬도록)
             zoomTarget = { win: e.source, origin: e.origin };
