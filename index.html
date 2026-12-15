@@ -6,6 +6,9 @@
   <title>FC 더퍼스트</title>
   <meta name="theme-color" content="#0a0a0a">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://script.google.com" crossorigin>
+  <link rel="dns-prefetch" href="https://script.google.com">
+  <link rel="preload" as="image" href="icon-192.png">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,13 +29,18 @@
   </script>
   <style>
     html, body { margin: 0; height: 100%; background: #0a0a0a; overflow: hidden; }
-    #splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+    #splash { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center;
       justify-content: center; gap: 14px; background: radial-gradient(ellipse at 50% 0%, #7f1d1d 0%, #1a0505 40%, #000 80%);
       color: #fff; font-family: -apple-system, "Segoe UI", sans-serif; transition: opacity .4s; }
+    #splash .spin { width: 26px; height: 26px; border-radius: 50%; margin-top: 10px;
+      border: 3px solid rgba(255,255,255,.22); border-top-color: #ef4444;
+      animation: fcspin .8s linear infinite; }
+    #splash .loading-text { color: rgba(255,255,255,.72); font-size: 13px; letter-spacing: .02em; }
+    @keyframes fcspin { to { transform: rotate(360deg); } }
     #splash img { width: 96px; height: auto; filter: drop-shadow(0 0 14px rgba(239,68,68,.4)); }
     #splash b { font-size: 22px; letter-spacing: .04em; }
     #splash small { color: #ef4444; letter-spacing: .35em; font-size: 10px; font-weight: 700; }
-    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #f3f4f6;
+    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #0a0a0a;
       padding-top: env(safe-area-inset-top); box-sizing: border-box; }
   </style>
 </head>
@@ -41,8 +49,10 @@
     <img src="icon-192.png" alt="">
     <b>FC 더퍼스트</b>
     <small>FOOTBALL CLUB</small>
+    <div class="spin" aria-hidden="true"></div>
+    <div class="loading-text">불러오는 중…</div>
   </div>
-  <iframe id="app" title="FC 더퍼스트" allow="clipboard-read; clipboard-write"></iframe>
+  <iframe id="app" title="FC 더퍼스트" allow="clipboard-read; clipboard-write" src="https://script.google.com/macros/s/AKfycbyGIQwgXA1Dnz11eHOn8uYPS0RAUspGAhyhsGvNR3q-tWx4ulg0I6Uh1jVUSjvTNI4u4A/exec"></iframe>
   <script src="push-config.js"></script>
 <script src="push.js"></script>
   <script>
@@ -50,14 +60,24 @@
     var EXEC_URL = 'https://script.google.com/macros/s/AKfycbyGIQwgXA1Dnz11eHOn8uYPS0RAUspGAhyhsGvNR3q-tWx4ulg0I6Uh1jVUSjvTNI4u4A/exec';
 
     var f = document.getElementById('app');
-    f.addEventListener('load', function () {
-      setTimeout(function () {
-        var s = document.getElementById('splash');
-        s.style.opacity = '0';
-        setTimeout(function () { s.style.display = 'none'; }, 450);
-      }, 300);
+    var splashHidden = false;
+    function hideSplash() {
+      if (splashHidden) return;
+      splashHidden = true;
+      var s = document.getElementById('splash');
+      if (!s) return;
+      s.style.opacity = '0';
+      s.style.pointerEvents = 'none';
+      setTimeout(function () { s.style.display = 'none'; }, 450);
+    }
+    // 안쪽 화면이 준비됐다는 신호를 받으면 시작 화면을 거둠
+    window.addEventListener('message', function (e) {
+      if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
+      if (e.data && e.data.fcType === 'back-hello') hideSplash();
     });
-    f.src = EXEC_URL;
+    f.addEventListener('load', function () { setTimeout(hideSplash, 300); });
+    // 신호가 끝내 안 와도 시작 화면에 갇히지 않게 늦어도 10초 뒤에는 거둠
+    setTimeout(hideSplash, 10000);
     if (/[?&]shared=1/.test(location.search)) {
       try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
     }
