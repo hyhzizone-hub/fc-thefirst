@@ -103,6 +103,27 @@
             localStorage.setItem(KEY, JSON.stringify(d.user));
           } else if (d.fcType === 'clear') {
             localStorage.removeItem(KEY);
+          } else if (d.fcType === 'clipRead') {
+            // 앱에서 길게 눌러 붙여넣기를 고른 경우에만 복사 내용을 읽어 돌려줌
+            if (navigator.clipboard && navigator.clipboard.readText) {
+              navigator.clipboard.readText().then(function (text) {
+                e.source.postMessage({ fcType: 'clipText', id: d.id, text: text || '' }, e.origin);
+              }).catch(function () {
+                e.source.postMessage({ fcType: 'clipText', id: d.id, error: true }, e.origin);
+              });
+            } else {
+              e.source.postMessage({ fcType: 'clipText', id: d.id, error: true }, e.origin);
+            }
+          } else if (d.fcType === 'clipWrite') {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(String(d.text || '')).then(function () {
+                e.source.postMessage({ fcType: 'clipWritten', id: d.id }, e.origin);
+              }).catch(function () {
+                e.source.postMessage({ fcType: 'clipWritten', id: d.id, error: true }, e.origin);
+              });
+            } else {
+              e.source.postMessage({ fcType: 'clipWritten', id: d.id, error: true }, e.origin);
+            }
           } else if (d.fcType === 'zoomHello') {
             // 화면 확대 상태를 앱에 알려줌 (확대 중에는 앱이 옆으로 밀기·당겨서 새로고침을 쉬도록)
             zoomTarget = { win: e.source, origin: e.origin };
