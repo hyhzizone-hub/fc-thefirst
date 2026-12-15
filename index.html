@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover, interactive-widget=resizes-content">
   <title>FC 더퍼스트</title>
   <meta name="theme-color" content="#0a0a0a">
   <link rel="manifest" href="manifest.webmanifest">
@@ -58,6 +58,27 @@
       }, 300);
     });
     f.src = EXEC_URL;
+
+    // 휴대전화 자판이 올라오면 보이는 높이만큼 앱 화면을 줄여
+    // 입력창이 자판에 가려지지 않게 함 (자판을 닫으면 원래 높이로 돌아옴)
+    function fitApp() {
+      var vv = window.visualViewport;
+      if (!vv) return;
+      var kb = (vv.scale || 1) < 1.05 && vv.height < window.innerHeight - 80;
+      if (kb) {
+        f.style.height = vv.height + 'px';
+        f.style.top = (vv.offsetTop || 0) + 'px';
+        f.style.bottom = 'auto';
+      } else {
+        f.style.height = ''; f.style.top = ''; f.style.bottom = '';
+      }
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', fitApp);
+      window.visualViewport.addEventListener('scroll', fitApp);
+    }
+    window.addEventListener('resize', fitApp);
+    window.addEventListener('orientationchange', function () { setTimeout(fitApp, 300); });
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () {});
