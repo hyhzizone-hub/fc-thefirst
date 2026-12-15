@@ -140,6 +140,13 @@
 // ===== 뒤로 가기: 앱 안에서 한 단계 이전 화면으로, 첫 화면에서는 '한 번 더 누르면 종료' =====
 // 기록 칸 구조: {fcb:0} (첫 칸) 위에 {fcb:1}, {fcb:2}… '막이' 칸을 쌓음. depth = 지금 있는 칸 번호.
 // 크롬은 사용자 동작 없이 만든 칸을 뒤로 가기에서 건너뛰므로, 앱에서 화면을 누르면(tap) 막이를 새로 깔아 둠.
+//
+// 하얀 화면이 되던 이유: 막이 칸보다 앞에는 앱이 불러와지기 전의 빈 화면 칸이 남아 있어서,
+// 뒤로 가기가 그 칸까지 넘어가면 빈 화면(하얀색)만 남았음. 그래서
+//  1) 막이는 앱 화면이 다 불러와진 뒤(back-hello)에 깔고,
+//  2) 표시 없는 칸으로 넘어가면 곧바로 앞으로 돌아와 앱 안에서 뒤로 가기를 처리하고,
+//  3) 종료할 때는 설치한 앱에서만 빈 칸들을 건너뛰어 나가고,
+//  4) 앱 화면이 응답하지 않으면(빈 화면 상태) 앱 화면을 다시 불러옴.
 (function () {
   var appWin = null;
   var ORIGIN_OK = /^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|google\.com)$/;
@@ -148,14 +155,24 @@
   var depth = 0;
   var stale = false;        // 지금 막이가 사용자 동작 없이 만들어졌는지
   var lastExitTap = 0;
+  var exiting = false;      // 종료하려고 기록을 거슬러 나가는 중인지
+  var exitSteps = 0;
+  var expectForward = false; // 빈 칸에서 앞으로 돌아오는 중인지
+  var lastReload = 0;
 
   function activeNow() {
     try { return !!(navigator.userActivation && navigator.userActivation.isActive); } catch (e) { return false; }
+  }
+  function standalone() {
+    try { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; } catch (e) { return false; }
   }
   function pushGuard() {
     depth++;
     try { history.pushState({ fcb: depth }, ''); } catch (e) {}
     stale = !activeNow();
+  }
+  function stateDepth() {
+    return (history.state && typeof history.state.fcb === 'number') ? history.state.fcb : -1;
   }
 
   // 알림을 눌러 열었을 때: 해당 메뉴로 이동 (주소의 #go=… 또는 서비스워커가 보낸 메시지)
@@ -184,10 +201,11 @@
     var d = e.data || {};
     if (d.fcType === 'back-hello') {
       appWin = e.source;
+      init();   // 앱 화면이 다 불러와진 뒤에야 막이를 깔아야 빈 화면 칸을 만들지 않음
       if (pendingGo) { var g = pendingGo; pendingGo = ''; sendGo(g); }
     }
     else if (d.fcType === 'back-result' && pending) pending(!!d.handled);
-    else if (d.fcType === 'tap' && inited && stale && activeNow()) pushGuard();
+    else if (d.fcType === 'tap' && inited && stale) { pushGuard(); stale = false; }
   });
 
   // '한 번 더 누르면 종료' 안내 (2초)
@@ -207,7 +225,6 @@
     t._h = setTimeout(function () { t.style.opacity = '0'; }, 2000);
   }
 
-  // 앱 화면(iframe)이 다 불러와진 뒤에 기록 칸을 쌓아야, iframe이 만드는 이동 기록에 밀리지 않음
   function init() {
     if (inited) return;
     inited = true;
@@ -215,30 +232,90 @@
     try { history.replaceState({ fcb: 0 }, ''); } catch (e) {}
     pushGuard();
   }
-  var fr = document.getElementById('app');
-  if (fr) fr.addEventListener('load', function () { setTimeout(init, 1500); });
-  window.addEventListener('load', function () { setTimeout(init, 6000); });   // 안전장치
-  if (document.readyState === 'complete') setTimeout(init, 1500);
+  // 앱 화면 소식이 끝내 안 오면(통신 문제 등) 늦게라도 막이를 깖
+  window.addEventListener('load', function () { setTimeout(init, 6000); });
+  if (document.readyState === 'complete') setTimeout(init, 6000);
 
-  window.addEventListener('popstate', function () {
-    if (!inited) return;
-    var s = (history.state && typeof history.state.fcb === 'number') ? history.state.fcb : 0;
-    if (s > depth) { depth = s; return; }   // 앞으로 가기는 무시
-    depth = s;
+  // 앱 화면이 응답하지 않으면 빈 화면 상태로 보고 앱 화면만 다시 불러옴 (로그인은 유지됨)
+  function reloadApp() {
+    var now = Date.now();
+    if (now - lastReload < 10000) return;
+    lastReload = now;
+    inited = false; depth = 0; appWin = null;
+    var fr = document.getElementById('app');
+    try {
+      if (fr && window.EXEC_URL) fr.src = window.EXEC_URL;
+      else location.reload();
+    } catch (e) { try { location.reload(); } catch (x) {} }
+    setTimeout(init, 6000);
+  }
+
+  // 뒤로 가기 한 번을 앱 안에서 처리: 팝업 닫기 → 메인 화면 → 종료 안내 순
+  function processBack() {
+    if (pending) { if (depth === 0 && inited) pushGuard(); return; }
     var done = false;
-    function finish(handled) {
+    function finish(handled, noResponse) {
       if (done) return;
       done = true; pending = null; clearTimeout(timer);
+      if (noResponse) { reloadApp(); return; }
       if (handled) { if (depth === 0) pushGuard(); return; }
       // 첫 화면: 2초 안에 한 번 더 누르면 종료, 아니면 안내만
       var now = Date.now();
-      if (now - lastExitTap < 2000) { history.go(-(depth + 1)); return; }
+      if (now - lastExitTap < 2000) {
+        exiting = standalone();   // 설치한 앱에서만 빈 칸들을 건너뛰어 나감
+        exitSteps = 0;
+        history.go(-(depth + 1));
+        if (exiting) setTimeout(function () { exiting = false; }, 3000);
+        return;
+      }
       lastExitTap = now;
       if (depth === 0) pushGuard();
       exitToast();
     }
-    var timer = setTimeout(function () { finish(false); }, 500);
-    pending = finish;
-    try { appWin.postMessage({ fcType: 'back' }, '*'); } catch (e) { finish(false); }
+    var timer = setTimeout(function () { finish(false, true); }, 800);
+    pending = function (handled) { finish(handled, false); };
+    if (!appWin) { finish(false, true); return; }
+    try { appWin.postMessage({ fcType: 'back' }, '*'); } catch (e) { finish(false, true); }
+  }
+
+  window.addEventListener('popstate', function () {
+    var s = stateDepth();
+    if (exiting) {
+      // 종료 중: 표시 없는 빈 칸에 닿으면 한 칸 더 거슬러 나감 (최대 4칸)
+      if (s < 0 && exitSteps < 4) { exitSteps++; history.back(); }
+      return;
+    }
+    if (expectForward) {
+      // 빈 칸에서 앞으로 돌아온 자리: 여기서 뒤로 가기를 앱 안에서 처리
+      expectForward = false;
+      if (!inited) init();
+      else if (s >= 0) depth = s;
+      processBack();
+      return;
+    }
+    if (s < 0) {
+      // 막이보다 앞의 빈 화면 칸까지 넘어간 경우: 하얀 화면에 머물지 않고 곧바로 돌아옴
+      expectForward = true;
+      history.forward();
+      setTimeout(function () {
+        if (!expectForward) return;
+        expectForward = false;   // 앞으로 갈 칸이 없으면 앱 화면을 다시 불러옴
+        reloadApp();
+      }, 600);
+      return;
+    }
+    if (!inited) { init(); return; }
+    if (s > depth) { depth = s; return; }   // 앞으로 가기는 무시
+    depth = s;
+    processBack();
+  });
+
+  // 종료하려다 되돌아온 경우(뒤로 가기 보관본에서 복원) 상태 초기화
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    exiting = false; expectForward = false; pending = null; lastExitTap = 0;
+    var s = stateDepth();
+    if (s >= 0) depth = s;
+    if (inited && depth === 0) pushGuard();
   });
 })();
