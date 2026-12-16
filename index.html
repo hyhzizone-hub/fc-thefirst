@@ -32,25 +32,32 @@
     #splash { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center;
       justify-content: center; gap: 14px; background: radial-gradient(ellipse at 50% 0%, #7f1d1d 0%, #1a0505 40%, #000 80%);
       color: #fff; font-family: -apple-system, "Segoe UI", sans-serif; transition: opacity .4s; }
-    #splash .kick { width: 132px; height: 79px; margin-top: 2px; }
-    #splash .kick .player { animation: fcbob 1.2s ease-in-out infinite; }
-    #splash .kick .kick-leg { transform-origin: 46px 38px; animation: fckick 1.2s ease-in-out infinite; }
-    #splash .kick .arm-front { transform-origin: 44px 26px; animation: fcarm 1.2s ease-in-out infinite; }
-    #splash .kick .ball { animation: fcball 1.2s ease-in-out infinite; }
-    @keyframes fcbob { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(1.5px); }
-      55% { transform: translateY(-1.5px); } }
-    @keyframes fckick { 0%, 100% { transform: rotate(16deg); } 35% { transform: rotate(26deg); }
-      52% { transform: rotate(-34deg); } 68% { transform: rotate(-40deg); } 86% { transform: rotate(8deg); } }
-    @keyframes fcarm { 0%, 100% { transform: rotate(10deg); } 35% { transform: rotate(18deg); }
-      55% { transform: rotate(-16deg); } 80% { transform: rotate(4deg); } }
-    @keyframes fcball { 0%, 46% { transform: translate(0, 0); opacity: 1; }
-      62% { transform: translate(17px, -15px); opacity: 1; }
-      78% { transform: translate(33px, -25px); opacity: 1; }
-      92% { transform: translate(43px, -13px); opacity: 0; }
-      93% { transform: translate(0, 0); opacity: 0; }
+    #splash .kick { width: 154px; height: 87px; margin-top: 2px; overflow: visible; }
+    #splash .kick .player { animation: fcbob 1.4s ease-in-out infinite; }
+    #splash .kick .upper { transform-box: view-box; transform-origin: 64px 54px; animation: fclean 1.4s ease-in-out infinite; }
+    #splash .kick .kick-leg { transform-box: view-box; transform-origin: 64px 54px; animation: fckick 1.4s ease-in-out infinite; }
+    #splash .kick .arm-back { transform-box: view-box; transform-origin: 54px 32px; animation: fcarmback 1.4s ease-in-out infinite; }
+    #splash .kick .arm-front { transform-box: view-box; transform-origin: 54px 32px; animation: fcarmfront 1.4s ease-in-out infinite; }
+    #splash .kick .ball { transform: translate(7px, -37px); animation: fcball 1.4s ease-in-out infinite; }
+    @keyframes fcbob { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(1.6px); }
+      48% { transform: translateY(-1.6px); } 70% { transform: translateY(0); } }
+    @keyframes fclean { 0%, 100% { transform: rotate(3deg); } 30% { transform: rotate(6deg); }
+      48% { transform: rotate(-5deg); } 72% { transform: rotate(-2deg); } }
+    @keyframes fckick { 0%, 100% { transform: rotate(30deg); } 30% { transform: rotate(37deg); }
+      44% { transform: rotate(-5deg); } 60% { transform: rotate(-8deg); } 82% { transform: rotate(18deg); } }
+    @keyframes fcarmback { 0%, 100% { transform: rotate(-6deg); } 30% { transform: rotate(-12deg); }
+      48% { transform: rotate(10deg); } 75% { transform: rotate(0deg); } }
+    @keyframes fcarmfront { 0%, 100% { transform: rotate(8deg); } 30% { transform: rotate(14deg); }
+      48% { transform: rotate(-10deg); } 75% { transform: rotate(0deg); } }
+    @keyframes fcball { 0%, 32% { transform: translate(0, 0); opacity: 1; }
+      44% { transform: translate(14px, -20px); opacity: 1; }
+      60% { transform: translate(30px, -40px); opacity: 1; }
+      78% { transform: translate(44px, -36px); opacity: 0; }
+      79% { transform: translate(0, 0); opacity: 0; }
       100% { transform: translate(0, 0); opacity: 1; } }
     @media (prefers-reduced-motion: reduce) {
-      #splash .kick .player, #splash .kick .kick-leg, #splash .kick .arm-front, #splash .kick .ball { animation: none; }
+      #splash .kick .player, #splash .kick .upper, #splash .kick .kick-leg,
+      #splash .kick .arm-back, #splash .kick .arm-front, #splash .kick .ball { animation: none; }
     }
     #splash .loading-text { color: rgba(255,255,255,.72); font-size: 13px; letter-spacing: .02em; }
     #splash img { width: 96px; height: auto; filter: drop-shadow(0 0 14px rgba(239,68,68,.4)); }
@@ -65,20 +72,22 @@
     <img src="icon-192.png" alt="">
     <b>FC 더퍼스트</b>
     <small>FOOTBALL CLUB</small>
-    <svg class="kick" viewBox="0 0 120 72" aria-hidden="true" focusable="false">
-      <line x1="14" y1="65" x2="112" y2="65" stroke="rgba(239,68,68,.45)" stroke-width="2" stroke-linecap="round"/>
-      <g class="player" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
-        <circle cx="42" cy="13" r="7" fill="#fff" stroke="none"/>
-        <path d="M42 21 L46 38"/>
-        <path d="M44 26 L31 35"/>
-        <g class="arm-front"><path d="M44 26 L57 32"/></g>
-        <path d="M46 38 L41 52 L39 64"/>
-        <g class="kick-leg"><path d="M46 38 L58 45 L67 57"/></g>
+    <svg class="kick" viewBox="0 0 170 96" aria-hidden="true" focusable="false">
+      <line x1="16" y1="88" x2="160" y2="88" stroke="rgba(239,68,68,.45)" stroke-width="2" stroke-linecap="round"/>
+      <g class="player" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <path d="M64 54 L56 70 L54 86" stroke-width="9"/>
+        <g class="kick-leg"><path d="M64 54 L89 49 L112 42" stroke-width="9"/></g>
+        <g class="upper">
+          <g class="arm-back"><path d="M54 32 L39 41 L29 55" stroke-width="7"/></g>
+          <path d="M54 32 L64 54" stroke-width="12"/>
+          <g class="arm-front"><path d="M54 32 L70 27 L84 33" stroke-width="7"/></g>
+          <circle cx="49" cy="19" r="8.5" fill="#fff" stroke="none"/>
+        </g>
       </g>
       <g class="ball">
-        <circle cx="73" cy="58" r="6.5" fill="#fff"/>
-        <circle cx="73" cy="58" r="2.2" fill="#ef4444"/>
-        <path d="M73 51.5 L73 55.8 M79.2 55 L75.2 56.8 M77 63.4 L74.4 60 M69 63.4 L71.6 60 M66.8 55 L70.8 56.8" stroke="#111" stroke-width="1.1" fill="none"/>
+        <circle cx="118" cy="77" r="7" fill="#fff"/>
+        <circle cx="118" cy="77" r="2.4" fill="#ef4444"/>
+        <path d="M118 70 L118 74.6 M124.7 74 L120.2 75.8 M122.5 83 L119.5 79.4 M113.5 83 L116.5 79.4 M111.3 74 L115.8 75.8" stroke="#111" stroke-width="1.1" fill="none"/>
       </g>
     </svg>
     <div class="loading-text">불러오는 중…</div>
