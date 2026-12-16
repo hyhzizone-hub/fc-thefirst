@@ -89,15 +89,32 @@
 
     var f = document.getElementById('app');
     var splashHidden = false;
+    var splashTimer = null;
     function hideSplash() {
+      if (splashTimer) { clearTimeout(splashTimer); splashTimer = null; }
       if (splashHidden) return;
       splashHidden = true;
       var s = document.getElementById('splash');
       if (!s) return;
       s.style.opacity = '0';
       s.style.pointerEvents = 'none';
-      setTimeout(function () { s.style.display = 'none'; }, 450);
+      setTimeout(function () { if (splashHidden) s.style.display = 'none'; }, 450);
     }
+    // 다른 앱에서 돌아왔을 때 안쪽 화면이 하얗게 남아 있으면 불러오기 화면으로 가림
+    function showSplash() {
+      var s = document.getElementById('splash');
+      if (!s) return;
+      splashHidden = false;
+      s.style.display = 'flex';
+      s.style.pointerEvents = 'auto';
+      // display를 되살린 뒤 투명도를 올려야 부드럽게 나타남
+      requestAnimationFrame(function () { if (!splashHidden) s.style.opacity = '1'; });
+      // 준비 신호가 끝내 안 와도 불러오기 화면에 갇히지 않게 늦어도 10초 뒤에는 거둠
+      if (splashTimer) clearTimeout(splashTimer);
+      splashTimer = setTimeout(hideSplash, 10000);
+    }
+    window.fcShowSplash = showSplash;
+    window.fcHideSplash = hideSplash;
     // 안쪽 화면이 준비됐다는 신호를 받으면 시작 화면을 거둠
     window.addEventListener('message', function (e) {
       if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
@@ -105,7 +122,7 @@
     });
     // 안쪽 화면 불러오기가 끝났다는 것만으로는 거두지 않음: 준비 신호를 받은 뒤에만 거둠
     // 신호가 끝내 안 와도 시작 화면에 갇히지 않게 늦어도 10초 뒤에는 거둠
-    setTimeout(hideSplash, 10000);
+    splashTimer = setTimeout(hideSplash, 10000);
     if (/[?&]shared=1/.test(location.search)) {
       try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
     }

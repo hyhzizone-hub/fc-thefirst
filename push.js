@@ -159,6 +159,11 @@
   var exitSteps = 0;
   var expectForward = false; // 빈 칸에서 앞으로 돌아오는 중인지
   var lastReload = 0;
+  var hiddenAt = 0;          // 다른 앱으로 넘어간 시각
+  var resumeSeq = 0;         // 돌아온 뒤 응답 확인 번호
+  var resumeWaiting = 0;     // 응답을 기다리는 확인 번호 (0이면 없음)
+  var resumeSplashTimer = null;
+  var resumeTimer = null;
 
   function activeNow() {
     try { return !!(navigator.userActivation && navigator.userActivation.isActive); } catch (e) { return false; }
@@ -204,6 +209,12 @@
       init();   // 앱 화면이 다 불러와진 뒤에야 막이를 깔아야 빈 화면 칸을 만들지 않음
       if (pendingGo) { var g = pendingGo; pendingGo = ''; sendGo(g); }
     }
+    else if (d.fcType === 'resume-pong' && resumeWaiting && d.id === resumeWaiting) {
+      // 안쪽 화면이 실제로 다시 그려졌다는 응답: 정상 복귀라 다시 불러오지 않음
+      resumeWaiting = 0;
+      clearTimeout(resumeSplashTimer); clearTimeout(resumeTimer);
+      if (window.fcHideSplash) window.fcHideSplash();
+    }
     else if (d.fcType === 'back-result' && pending) pending(!!d.handled);
     else if (d.fcType === 'tap' && inited && stale) { pushGuard(); stale = false; }
   });
@@ -239,8 +250,9 @@
   // 앱 화면이 응답하지 않으면 빈 화면 상태로 보고 앱 화면만 다시 불러옴 (로그인은 유지됨)
   function reloadApp() {
     var now = Date.now();
-    if (now - lastReload < 10000) return;
+    if (now - lastReload < 10000) return false;
     lastReload = now;
+    if (window.fcShowSplash) window.fcShowSplash();   // 다시 불러오는 동안 하얀 화면을 가림
     inited = false; depth = 0; appWin = null;
     var fr = document.getElementById('app');
     try {
@@ -248,7 +260,39 @@
       else location.reload();
     } catch (e) { try { location.reload(); } catch (x) {} }
     setTimeout(init, 6000);
+    return true;
   }
+
+  // 다른 앱을 쓰다가 돌아오면 안쪽 화면이 하얗게 남아 있을 때가 있음.
+  // 돌아온 직후 응답을 확인해서, 실제로 다시 그려졌다는 응답이 오면 그대로 두고
+  // 응답이 없으면 불러오기 화면으로 가린 채 안쪽 화면만 다시 불러옴 (로그인은 유지됨).
+  function checkResume() {
+    if (!inited || !appWin || resumeWaiting) return;
+    if (document.visibilityState !== 'visible') return;
+    var id = ++resumeSeq;
+    resumeWaiting = id;
+    // 응답이 바로 오면 불러오기 화면을 띄우지 않음 (정상 복귀 때 번쩍이지 않게)
+    resumeSplashTimer = setTimeout(function () {
+      if (resumeWaiting === id && window.fcShowSplash) window.fcShowSplash();
+    }, 300);
+    resumeTimer = setTimeout(function () {
+      if (resumeWaiting !== id) return;
+      resumeWaiting = 0;
+      if (window.fcShowSplash) window.fcShowSplash();
+      if (!reloadApp()) {
+        // 방금 다시 불러온 직후라 막힌 경우: 잠시 뒤 한 번 더 확인함
+        setTimeout(checkResume, 10500 - (Date.now() - lastReload));
+      }
+    }, 1500);
+    try { appWin.postMessage({ fcType: 'resume-ping', id: id }, '*'); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+    if (hiddenAt) { hiddenAt = 0; checkResume(); }
+  });
+  window.addEventListener('focus', function () {
+    if (hiddenAt) { hiddenAt = 0; checkResume(); }
+  });
 
   // 뒤로 가기 한 번을 앱 안에서 처리: 팝업 닫기 → 메인 화면 → 종료 안내 순
   function processBack() {
@@ -317,5 +361,7 @@
     var s = stateDepth();
     if (s >= 0) depth = s;
     if (inited && depth === 0) pushGuard();
+    hiddenAt = 0;
+    checkResume();
   });
 })();
