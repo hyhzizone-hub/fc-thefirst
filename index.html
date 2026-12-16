@@ -75,7 +75,7 @@
       if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
       if (e.data && e.data.fcType === 'back-hello') hideSplash();
     });
-    f.addEventListener('load', function () { setTimeout(hideSplash, 300); });
+    // 안쪽 화면 불러오기가 끝났다는 것만으로는 거두지 않음: 준비 신호를 받은 뒤에만 거둠
     // 신호가 끝내 안 와도 시작 화면에 갇히지 않게 늦어도 10초 뒤에는 거둠
     setTimeout(hideSplash, 10000);
     if (/[?&]shared=1/.test(location.search)) {

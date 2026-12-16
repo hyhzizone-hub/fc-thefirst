@@ -1,6 +1,7 @@
 {
   "name": "FC 더퍼스트",
   "short_name": "FC더퍼스트",
+  "id": "/fc-thefirst/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
