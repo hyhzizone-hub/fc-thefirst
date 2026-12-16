@@ -32,11 +32,27 @@
     #splash { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center;
       justify-content: center; gap: 14px; background: radial-gradient(ellipse at 50% 0%, #7f1d1d 0%, #1a0505 40%, #000 80%);
       color: #fff; font-family: -apple-system, "Segoe UI", sans-serif; transition: opacity .4s; }
-    #splash .spin { width: 26px; height: 26px; border-radius: 50%; margin-top: 10px;
-      border: 3px solid rgba(255,255,255,.22); border-top-color: #ef4444;
-      animation: fcspin .8s linear infinite; }
+    #splash .kick { width: 132px; height: 79px; margin-top: 2px; }
+    #splash .kick .player { animation: fcbob 1.2s ease-in-out infinite; }
+    #splash .kick .kick-leg { transform-origin: 46px 38px; animation: fckick 1.2s ease-in-out infinite; }
+    #splash .kick .arm-front { transform-origin: 44px 26px; animation: fcarm 1.2s ease-in-out infinite; }
+    #splash .kick .ball { animation: fcball 1.2s ease-in-out infinite; }
+    @keyframes fcbob { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(1.5px); }
+      55% { transform: translateY(-1.5px); } }
+    @keyframes fckick { 0%, 100% { transform: rotate(16deg); } 35% { transform: rotate(26deg); }
+      52% { transform: rotate(-34deg); } 68% { transform: rotate(-40deg); } 86% { transform: rotate(8deg); } }
+    @keyframes fcarm { 0%, 100% { transform: rotate(10deg); } 35% { transform: rotate(18deg); }
+      55% { transform: rotate(-16deg); } 80% { transform: rotate(4deg); } }
+    @keyframes fcball { 0%, 46% { transform: translate(0, 0); opacity: 1; }
+      62% { transform: translate(17px, -15px); opacity: 1; }
+      78% { transform: translate(33px, -25px); opacity: 1; }
+      92% { transform: translate(43px, -13px); opacity: 0; }
+      93% { transform: translate(0, 0); opacity: 0; }
+      100% { transform: translate(0, 0); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      #splash .kick .player, #splash .kick .kick-leg, #splash .kick .arm-front, #splash .kick .ball { animation: none; }
+    }
     #splash .loading-text { color: rgba(255,255,255,.72); font-size: 13px; letter-spacing: .02em; }
-    @keyframes fcspin { to { transform: rotate(360deg); } }
     #splash img { width: 96px; height: auto; filter: drop-shadow(0 0 14px rgba(239,68,68,.4)); }
     #splash b { font-size: 22px; letter-spacing: .04em; }
     #splash small { color: #ef4444; letter-spacing: .35em; font-size: 10px; font-weight: 700; }
@@ -49,7 +65,22 @@
     <img src="icon-192.png" alt="">
     <b>FC 더퍼스트</b>
     <small>FOOTBALL CLUB</small>
-    <div class="spin" aria-hidden="true"></div>
+    <svg class="kick" viewBox="0 0 120 72" aria-hidden="true" focusable="false">
+      <line x1="14" y1="65" x2="112" y2="65" stroke="rgba(239,68,68,.45)" stroke-width="2" stroke-linecap="round"/>
+      <g class="player" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <circle cx="42" cy="13" r="7" fill="#fff" stroke="none"/>
+        <path d="M42 21 L46 38"/>
+        <path d="M44 26 L31 35"/>
+        <g class="arm-front"><path d="M44 26 L57 32"/></g>
+        <path d="M46 38 L41 52 L39 64"/>
+        <g class="kick-leg"><path d="M46 38 L58 45 L67 57"/></g>
+      </g>
+      <g class="ball">
+        <circle cx="73" cy="58" r="6.5" fill="#fff"/>
+        <circle cx="73" cy="58" r="2.2" fill="#ef4444"/>
+        <path d="M73 51.5 L73 55.8 M79.2 55 L75.2 56.8 M77 63.4 L74.4 60 M69 63.4 L71.6 60 M66.8 55 L70.8 56.8" stroke="#111" stroke-width="1.1" fill="none"/>
+      </g>
+    </svg>
     <div class="loading-text">불러오는 중…</div>
   </div>
   <iframe id="app" title="FC 더퍼스트" allow="clipboard-read; clipboard-write" src="https://script.google.com/macros/s/AKfycbyGIQwgXA1Dnz11eHOn8uYPS0RAUspGAhyhsGvNR3q-tWx4ulg0I6Uh1jVUSjvTNI4u4A/exec"></iframe>
