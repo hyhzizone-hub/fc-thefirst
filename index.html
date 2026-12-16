@@ -61,7 +61,11 @@
           <stop offset=".82" stop-color="#ef4444" stop-opacity=".75"/>
           <stop offset="1" stop-color="#ef4444" stop-opacity="0"/>
         </linearGradient>
-        <clipPath id="fc-ball-clip"><circle cx="14" cy="32" r="13.5"/></clipPath>
+        <mask id="fc-ball-mask">
+          <circle cx="14" cy="32" r="13.5" fill="#fff"/>
+          <polygon points="14.00,26.60 19.14,30.33 17.17,36.37 10.83,36.37 8.86,30.33" fill="#000"/>
+          <path d="M14.00 26.60L14.00 18.50M19.14 30.33L26.84 27.83M17.17 36.37L21.94 42.92M10.83 36.37L6.06 42.92M8.86 30.33L1.16 27.83" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>
+        </mask>
       </defs>
       <line x1="4" y1="46" x2="196" y2="46" stroke="url(#fc-ground)" stroke-width="2.5" stroke-linecap="round"/>
       <g stroke="rgba(255,255,255,.28)" stroke-width="2" stroke-linecap="round">
@@ -70,17 +74,7 @@
       <g class="ball-move">
         <ellipse cx="14" cy="47" rx="12" ry="2.6" fill="rgba(0,0,0,.45)"/>
         <g class="ball-spin">
-          <circle cx="14" cy="32" r="13.5" fill="#ffffff"/>
-          <g clip-path="url(#fc-ball-clip)" fill="#050505">
-            <polygon points="19.94,23.83 18.70,20.03 21.94,17.68 25.17,20.03 23.93,23.83"/>
-            <polygon points="23.61,35.12 26.84,32.77 30.07,35.12 28.84,38.92 24.84,38.92"/>
-            <polygon points="14.00,42.10 17.23,44.45 16.00,48.25 12.00,48.25 10.77,44.45"/>
-            <polygon points="4.39,35.12 3.16,38.92 -0.84,38.92 -2.07,35.12 1.16,32.77"/>
-            <polygon points="8.06,23.83 4.07,23.83 2.83,20.03 6.06,17.68 9.30,20.03"/>
-            <path d="M14.00 26.60L14.00 18.50M19.14 30.33L26.84 27.83M17.17 36.37L21.94 42.92M10.83 36.37L6.06 42.92M8.86 30.33L1.16 27.83" fill="none" stroke="#050505" stroke-width="1.6" stroke-linecap="round"/>
-            <polygon points="14.00,26.60 19.14,30.33 17.17,36.37 10.83,36.37 8.86,30.33"/>
-          </g>
-          <circle cx="14" cy="32" r="12.6" fill="none" stroke="#050505" stroke-width="1.9"/>
+          <circle cx="14" cy="32" r="13.5" fill="#d64550" mask="url(#fc-ball-mask)"/>
         </g>
       </g>
     </svg>
