@@ -91,27 +91,32 @@
     var splashHidden = false;
     var splashTimer = null;
     function hideSplash() {
+      // 배경에 있는 동안 준비 신호가 와도 거두지 않음: 돌아오는 첫 화면부터 가려져 있어야 함
+      if (document.visibilityState === 'hidden') return;
       if (splashTimer) { clearTimeout(splashTimer); splashTimer = null; }
       if (splashHidden) return;
       splashHidden = true;
       var s = document.getElementById('splash');
       if (!s) return;
+      s.style.transition = 'opacity .4s';
       s.style.opacity = '0';
       s.style.pointerEvents = 'none';
       setTimeout(function () { if (splashHidden) s.style.display = 'none'; }, 450);
     }
-    // 다른 앱에서 돌아왔을 때 안쪽 화면이 하얗게 남아 있으면 불러오기 화면으로 가림
-    function showSplash() {
+    // 다른 앱에서 돌아올 때 안쪽 화면이 하얗게 남아 있어도 보이지 않게 먼저 가림.
+    // hold=true면 안쪽 화면 준비 신호나 복귀 응답이 올 때까지 오래 유지하고,
+    // instant=true면 투명도 움직임 없이 그 자리에서 바로 덮음.
+    function showSplash(hold, instant) {
       var s = document.getElementById('splash');
       if (!s) return;
       splashHidden = false;
+      s.style.transition = instant ? 'none' : 'opacity .4s';
       s.style.display = 'flex';
+      s.style.opacity = '1';
       s.style.pointerEvents = 'auto';
-      // display를 되살린 뒤 투명도를 올려야 부드럽게 나타남
-      requestAnimationFrame(function () { if (!splashHidden) s.style.opacity = '1'; });
-      // 준비 신호가 끝내 안 와도 불러오기 화면에 갇히지 않게 늦어도 10초 뒤에는 거둠
+      // 준비 신호가 끝내 안 와도 불러오기 화면에 영원히 갇히지 않게 마지막에는 거둠
       if (splashTimer) clearTimeout(splashTimer);
-      splashTimer = setTimeout(hideSplash, 10000);
+      splashTimer = setTimeout(hideSplash, hold ? 30000 : 10000);
     }
     window.fcShowSplash = showSplash;
     window.fcHideSplash = hideSplash;
@@ -121,8 +126,8 @@
       if (e.data && e.data.fcType === 'back-hello') hideSplash();
     });
     // 안쪽 화면 불러오기가 끝났다는 것만으로는 거두지 않음: 준비 신호를 받은 뒤에만 거둠
-    // 신호가 끝내 안 와도 시작 화면에 갇히지 않게 늦어도 10초 뒤에는 거둠
-    splashTimer = setTimeout(hideSplash, 10000);
+    // 신호가 끝내 안 와도 시작 화면에 갇히지 않게 늦어도 20초 뒤에는 거둠
+    splashTimer = setTimeout(hideSplash, 20000);
     if (/[?&]shared=1/.test(location.search)) {
       try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
     }

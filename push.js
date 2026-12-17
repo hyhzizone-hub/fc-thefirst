@@ -160,10 +160,13 @@
   var expectForward = false; // 빈 칸에서 앞으로 돌아오는 중인지
   var lastReload = 0;
   var hiddenAt = 0;          // 다른 앱으로 넘어간 시각
+  var resumePending = false; // 배경에서 돌아온 뒤 아직 응답 확인을 시작하지 않았는지
   var resumeSeq = 0;         // 돌아온 뒤 응답 확인 번호
   var resumeWaiting = 0;     // 응답을 기다리는 확인 번호 (0이면 없음)
-  var resumeSplashTimer = null;
   var resumeTimer = null;
+  var shellStartedAt = Date.now();
+  var lastAliveAt = Date.now(); // 화면이 살아 있던 마지막 시각 (오래 멈췄다 돌아온 경우 찾기)
+  var autoReloads = 0;       // 준비 신호 없이 자동으로 다시 불러온 횟수
 
   function activeNow() {
     try { return !!(navigator.userActivation && navigator.userActivation.isActive); } catch (e) { return false; }
@@ -206,14 +209,29 @@
     var d = e.data || {};
     if (d.fcType === 'back-hello') {
       appWin = e.source;
+      autoReloads = 0;
+      resumeWaiting = 0;
+      clearTimeout(resumeTimer);
       init();   // 앱 화면이 다 불러와진 뒤에야 막이를 깔아야 빈 화면 칸을 만들지 않음
       if (pendingGo) { var g = pendingGo; pendingGo = ''; sendGo(g); }
     }
     else if (d.fcType === 'resume-pong' && resumeWaiting && d.id === resumeWaiting) {
-      // 안쪽 화면이 실제로 다시 그려졌다는 응답: 정상 복귀라 다시 불러오지 않음
+      // 안쪽 화면이 실제로 다시 그려졌다는 응답: 정상 복귀라 다시 불러오지 않음.
+      // 오래 멈췄던 화면은 응답해도 그림만 비어 있을 수 있어, 가린 상태에서 한 번 다시 그리게 함.
       resumeWaiting = 0;
-      clearTimeout(resumeSplashTimer); clearTimeout(resumeTimer);
-      if (window.fcHideSplash) window.fcHideSplash();
+      clearTimeout(resumeTimer);
+      var fr = document.getElementById('app');
+      if (fr) {
+        fr.style.transform = 'translateZ(0)';
+        fr.style.opacity = '0.999';
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            fr.style.transform = '';
+            fr.style.opacity = '';
+            if (window.fcHideSplash) window.fcHideSplash();
+          });
+        });
+      } else if (window.fcHideSplash) window.fcHideSplash();
     }
     else if (d.fcType === 'back-result' && pending) pending(!!d.handled);
     else if (d.fcType === 'tap' && inited && stale) { pushGuard(); stale = false; }
@@ -252,47 +270,85 @@
     var now = Date.now();
     if (now - lastReload < 10000) return false;
     lastReload = now;
-    if (window.fcShowSplash) window.fcShowSplash();   // 다시 불러오는 동안 하얀 화면을 가림
+    resumeWaiting = 0;
+    clearTimeout(resumeTimer);
+    if (window.fcShowSplash) window.fcShowSplash(true, true);   // 다시 불러오는 동안 빈 화면을 가림
     inited = false; depth = 0; appWin = null;
     var fr = document.getElementById('app');
     try {
-      if (fr && window.EXEC_URL) fr.src = window.EXEC_URL;
-      else location.reload();
+      if (fr && window.EXEC_URL) {
+        // 같은 주소를 다시 넣으면 오래 멈춘 화면이 그대로 남을 수 있어, 표시값을 붙여 확실히 새로 불러옴
+        fr.src = window.EXEC_URL + (window.EXEC_URL.indexOf('?') >= 0 ? '&' : '?') + 'fcResume=' + now;
+      } else location.reload();
     } catch (e) { try { location.reload(); } catch (x) {} }
     setTimeout(init, 6000);
+    setTimeout(watchHello, 12000);
     return true;
   }
 
-  // 다른 앱을 쓰다가 돌아오면 안쪽 화면이 하얗게 남아 있을 때가 있음.
-  // 돌아온 직후 응답을 확인해서, 실제로 다시 그려졌다는 응답이 오면 그대로 두고
-  // 응답이 없으면 불러오기 화면으로 가린 채 안쪽 화면만 다시 불러옴 (로그인은 유지됨).
-  function checkResume() {
-    if (!inited || !appWin || resumeWaiting) return;
-    if (document.visibilityState !== 'visible') return;
+  // 처음 열었거나 다시 불러온 뒤 준비 신호가 끝내 안 오면 빈 화면으로 보고 다시 불러옴.
+  // 통신이 느린 경우를 생각해 자동으로 다시 불러오는 횟수는 두 번까지만 둠.
+  function watchHello() {
+    if (appWin || document.visibilityState !== 'visible') return;
+    if (autoReloads >= 2) return;
+    autoReloads++;
+    if (!reloadApp()) setTimeout(watchHello, 10500 - (Date.now() - lastReload));
+  }
+  setTimeout(watchHello, 12000);
+
+  // 다른 앱을 오래 쓰다가 돌아오면 안쪽 화면이 멈추거나 버려져 빈 화면만 남을 때가 있음.
+  // 배경으로 넘어갈 때부터 불러오기 화면으로 가려 두어 돌아오는 첫 화면에 빈 화면이 보이지 않게 하고,
+  // 돌아온 직후 응답을 확인해서 실제로 다시 그려졌다는 응답이 오면 그대로 두고
+  // 응답이 없으면 가린 채 안쪽 화면만 다시 불러옴 (로그인은 유지됨).
+  function coverForResume() {
+    if (window.fcShowSplash) window.fcShowSplash(true, true);
+  }
+  function markHidden() {
+    if (!hiddenAt) hiddenAt = Date.now();
+    resumePending = true;
+    if (inited || appWin) coverForResume();
+  }
+  function checkResume(force) {
+    // 초점이 먼저 돌아오고 화면 표시가 늦게 바뀌는 경우에도 확인을 잃지 않음
+    if (document.visibilityState !== 'visible') { resumePending = true; return; }
+    var now = Date.now();
+    var awayFor = hiddenAt ? now - hiddenAt : now - lastAliveAt;
+    if (!force && !resumePending && awayFor < 20000) return;
+    resumePending = false;
+    hiddenAt = 0;
+    lastAliveAt = now;
+    coverForResume();
+    if (resumeWaiting) return;
+    if (!appWin) {
+      // 처음 불러오는 중이면 잠시 기다리고, 오래 소식이 없으면 다시 불러옴
+      if (!lastReload && now - shellStartedAt < 12000) { setTimeout(watchHello, 12000 - (now - shellStartedAt)); return; }
+      if (!reloadApp()) setTimeout(function () { checkResume(true); }, 10500 - (Date.now() - lastReload));
+      return;
+    }
     var id = ++resumeSeq;
     resumeWaiting = id;
-    // 응답이 바로 오면 불러오기 화면을 띄우지 않음 (정상 복귀 때 번쩍이지 않게)
-    resumeSplashTimer = setTimeout(function () {
-      if (resumeWaiting === id && window.fcShowSplash) window.fcShowSplash();
-    }, 300);
     resumeTimer = setTimeout(function () {
       if (resumeWaiting !== id) return;
       resumeWaiting = 0;
-      if (window.fcShowSplash) window.fcShowSplash();
+      coverForResume();
       if (!reloadApp()) {
         // 방금 다시 불러온 직후라 막힌 경우: 잠시 뒤 한 번 더 확인함
-        setTimeout(checkResume, 10500 - (Date.now() - lastReload));
+        setTimeout(function () { checkResume(true); }, 10500 - (Date.now() - lastReload));
       }
-    }, 1500);
+    }, 1800);
     try { appWin.postMessage({ fcType: 'resume-ping', id: id }, '*'); } catch (e) {}
   }
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
-    if (hiddenAt) { hiddenAt = 0; checkResume(); }
+    if (document.visibilityState === 'hidden') { markHidden(); return; }
+    checkResume(false);
   });
-  window.addEventListener('focus', function () {
-    if (hiddenAt) { hiddenAt = 0; checkResume(); }
-  });
+  window.addEventListener('pagehide', markHidden);
+  document.addEventListener('freeze', markHidden);
+  document.addEventListener('resume', function () { checkResume(true); });
+  window.addEventListener('focus', function () { checkResume(false); });
+  setInterval(function () {
+    if (document.visibilityState === 'visible') lastAliveAt = Date.now();
+  }, 5000);
 
   // 뒤로 가기 한 번을 앱 안에서 처리: 팝업 닫기 → 메인 화면 → 종료 안내 순
   function processBack() {
@@ -361,7 +417,7 @@
     var s = stateDepth();
     if (s >= 0) depth = s;
     if (inited && depth === 0) pushGuard();
-    hiddenAt = 0;
-    checkResume();
+    resumePending = true;
+    checkResume(true);
   });
 })();
