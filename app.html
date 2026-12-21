@@ -1514,7 +1514,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.08';
+    var FC_BUILD = 'rev.09';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -9020,7 +9020,6 @@
                 '<button type="button" id="cm-week-btn" onclick="fmCmWeeks()" class="w-full flex items-center justify-between gap-1.5 text-sm font-bold bg-gray-100 rounded-lg px-3 py-1.5 text-gray-700"></button>' +
                 '<div id="cm-weeks" class="hidden absolute right-0 top-full mt-1.5 z-10 w-full min-w-[15rem] max-h-80 overflow-y-auto bg-white rounded-xl shadow-lg border border-gray-100 py-1"></div>' +
               '</div>' +
-              '<button type="button" id="cm-refresh" onclick="fmCmRefresh()" class="shrink-0 w-8 h-8 text-gray-500" title="새로고침" aria-label="대화 새로고침"><i class="fa-solid fa-rotate-right"></i></button>' +
               '<button type="button" onclick="fmCloseChat()" class="shrink-0 w-8 h-8 text-gray-400"><i class="fa-solid fa-xmark text-lg"></i></button>' +
             '</div>' +
             '<div id="cm-list" class="flex-1 overflow-y-auto px-3 py-3 space-y-1"></div>' +
@@ -18865,9 +18864,7 @@
             (status === '휴면' ? '<p class="fc-mc-note">휴면 회원이라 참석을 고르면 휴면이 풀려요.</p>' : '') +
             (open ? '' : '<p class="fc-mc-note">경기 일정이 등록되면 여기서 참석 여부를 고를 수 있어요.</p>') +
           '</div>' +
-          (attHtml ? '<div class="fc-mc-vote-status"><div class="fc-mc-vote-status-head"><p class="fc-mc-vote-status-title">참석 현황</p>' +
-              '<button type="button" class="fc-mc-att-refresh' + (attRefreshing ? ' fc-refreshing' : '') + '" data-mc-att-refresh title="새로고침" aria-label="참석 현황 새로고침"' +
-                (attRefreshing ? ' disabled aria-busy="true"' : '') + '><i class="fa-solid fa-rotate-right' + (attRefreshing ? ' fa-spin' : '') + '"></i></button></div>' + attHtml + '</div>' : '') +
+          (attHtml ? '<div class="fc-mc-vote-status"><div class="fc-mc-vote-status-head"><p class="fc-mc-vote-status-title">참석 현황</p></div>' + attHtml + '</div>' : '') +
           '</div>' +
           '<div class="fc-mc-grid">' +
             '<button type="button" class="fc-mc-tile' + seatTeamCls + '" data-mc-go="tactic"><span class="fc-mc-tile-head"><small>' + esc(seatTitle) + '</small></span><b>' + esc(seatMain) + '</b><span>' + esc(seatSub) + '</span></button>' +
