@@ -1514,7 +1514,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.09';
+    var FC_BUILD = 'rev.10';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -4965,8 +4965,8 @@
       const gk = find(ready ? (recordStats.keeper || []) : []);
       const v = (x, k) => ready ? (x[k] || 0) : '…';
 
-      const cell = (icon, title, main, sub) => `
-        <div class="bg-gray-50 rounded-xl p-3">
+      const cell = (icon, title, main, sub, bg) => `
+        <div class="${bg || 'bg-gray-50'} rounded-xl p-3">
           <p class="text-[11px] text-gray-500 font-semibold">${icon} ${title}</p>
           <p class="text-xl font-extrabold text-gray-900 mt-0.5">${main}</p>
           <p class="text-[11px] text-gray-400 mt-0.5">${sub}</p>
@@ -4991,12 +4991,12 @@
                 <p class="text-[11px] text-blue-400">${me.totalGames}경기 중</p>
               </div>
             </div>
-            ${cell('<i class="fa-solid fa-futbol text-orange-500"></i>', '득점', ready ? `${v(g, 'year')}골` : '…', `통산 ${v(g, 'total')}${ready ? '골' : ''}`)}
-            ${cell('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', '도움', ready ? `${v(a, 'year')}도움` : '…', `통산 ${v(a, 'total')}${ready ? '도움' : ''}`)}
-            ${cell('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', ready ? `${v(m, 'year')}회` : '…', `통산 ${v(m, 'total')}${ready ? '회' : ''}`)}
-            ${cell('<i class="fa-solid fa-shield-halved text-sky-600"></i>', '오늘의 수비수', ready ? `${v(df, 'year')}회` : '…', `통산 ${v(df, 'total')}${ready ? '회' : ''}`)}
-            ${cell('<i class="fa-solid fa-hand text-emerald-600"></i>', '클린시트', ready ? `${v(gk, 'year')}쿼터` : '…', `통산 ${v(gk, 'total')}${ready ? '쿼터' : ''}`)}
-            ${cell('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', ready ? `${v(d, 'year')}점` : '…', `통산 ${v(d, 'total')}${ready ? '점' : ''}`)}
+            ${cell('<i class="fa-solid fa-futbol text-orange-500"></i>', '득점', ready ? `${v(g, 'year')}골` : '…', `통산 ${v(g, 'total')}${ready ? '골' : ''}`, 'bg-orange-50')}
+            ${cell('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', '도움', ready ? `${v(a, 'year')}도움` : '…', `통산 ${v(a, 'total')}${ready ? '도움' : ''}`, 'bg-sky-50')}
+            ${cell('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', ready ? `${v(m, 'year')}회` : '…', `통산 ${v(m, 'total')}${ready ? '회' : ''}`, 'bg-violet-50')}
+            ${cell('<i class="fa-solid fa-shield-halved text-sky-600"></i>', '오늘의 수비수', ready ? `${v(df, 'year')}회` : '…', `통산 ${v(df, 'total')}${ready ? '회' : ''}`, 'bg-blue-50')}
+            ${cell('<i class="fa-solid fa-hand text-emerald-600"></i>', '클린시트', ready ? `${v(gk, 'year')}쿼터` : '…', `통산 ${v(gk, 'total')}${ready ? '쿼터' : ''}`, 'bg-emerald-50')}
+            ${cell('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', ready ? `${v(d, 'year')}점` : '…', `통산 ${v(d, 'total')}${ready ? '점' : ''}`, 'bg-rose-50')}
           </div>
         </div>`;
     }
@@ -10995,8 +10995,8 @@
   /* ---------- 화면 ---------- */
   function rankTxt(r) { return r ? r.rank + '위 / ' + r.of + '명' : '기록 없음'; }
 
-  function tile(icon, title, main, sub) {
-    return '<div class="bg-white rounded-2xl shadow-sm p-3">' +
+  function tile(icon, title, main, sub, bg) {
+    return '<div class="' + (bg || 'bg-white') + ' rounded-2xl shadow-sm p-3">' +
       '<p class="text-[11px] text-gray-500 font-semibold">' + icon + ' ' + title + '</p>' +
       '<p class="text-2xl font-extrabold text-gray-900 mt-0.5">' + main + '</p>' +
       '<p class="text-[11px] text-gray-400 mt-0.5">' + sub + '</p></div>';
@@ -11026,29 +11026,29 @@
 
     var rate = d.me.rate || 0;
     var attend =
-      '<div class="bg-white rounded-2xl shadow-sm p-4">' +
+      '<div class="bg-red-50 rounded-2xl shadow-sm p-4">' +
         '<div class="flex items-end justify-between">' +
           '<div><p class="text-[11px] text-gray-500 font-semibold"><i class="fa-solid fa-calendar-check mr-1"></i>출석</p>' +
           '<p class="text-2xl font-extrabold text-gray-900">' + (d.me.playedCount || 0) + '<span class="text-sm font-bold text-gray-400"> / ' + (d.me.totalGames || 0) + '경기</span></p></div>' +
           '<div class="text-right"><p class="text-xl font-extrabold text-red-600">' + rate + '%</p>' +
           '<p class="text-[11px] text-gray-400">' + rankTxt(d.attRank) + '</p></div>' +
         '</div>' +
-        '<div class="h-2.5 bg-gray-100 rounded-full mt-3 overflow-hidden"><div style="width:' + Math.min(100, rate) + '%;background:linear-gradient(90deg,#ef4444,#b91c1c)" class="h-full rounded-full"></div></div>' +
+        '<div class="h-2.5 bg-white/70 rounded-full mt-3 overflow-hidden"><div style="width:' + Math.min(100, rate) + '%;background:linear-gradient(90deg,#ef4444,#b91c1c)" class="h-full rounded-full"></div></div>' +
         '<p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-fire text-orange-400 mr-1"></i>연속 출전 ' + d.streakNow + '경기 · 최고 ' + d.streakBest + '경기</p>' +
       '</div>';
 
     var tiles = '<div class="grid grid-cols-2 gap-2">' +
-      tile('<i class="fa-solid fa-futbol text-orange-500"></i>', '득점', d.goals + '골', '시즌 ' + rankTxt(d.goalRank) + (d.ready ? ' · 통산 ' + (d.rs.goal.total || 0) + '골' : '')) +
-      tile('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', '도움', d.assists + '도움', '시즌 ' + rankTxt(d.assistRank) + (d.ready ? ' · 통산 ' + (d.rs.assist.total || 0) : '')) +
-      tile('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', d.mom + '회', '시즌 ' + rankTxt(d.momRank) + (d.ready ? ' · 통산 ' + (d.rs.mom.total || 0) + '회' : '')) +
-      tile('<i class="fa-solid fa-shield-halved text-sky-600"></i>', '오늘의 수비수', d.defA + '회', '시즌 ' + rankTxt(d.defRank) + (d.ready ? ' · 통산 ' + (d.rs.def.total || 0) + '회' : '')) +
-      tile('<i class="fa-solid fa-hand text-emerald-600"></i>', '클린시트', d.gkA + '쿼터', '시즌 ' + rankTxt(d.gkaRank) + (d.ready ? ' · 통산 ' + (d.rs.gka.total || 0) + '쿼터' : '')) +
-      tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ) + '점', 'GK ' + (d.ready ? (d.rs.dev.gkYear || 0) : d.gkQ) + ' · 심판 ' + (d.ready ? (d.rs.dev.refYear || 0) : d.refQ) + ' · 카풀 ' + (d.ready ? (d.rs.dev.cpYear || 0) : 0)) +
+      tile('<i class="fa-solid fa-futbol text-orange-500"></i>', '득점', d.goals + '골', '시즌 ' + rankTxt(d.goalRank) + (d.ready ? ' · 통산 ' + (d.rs.goal.total || 0) + '골' : ''), 'bg-orange-50') +
+      tile('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', '도움', d.assists + '도움', '시즌 ' + rankTxt(d.assistRank) + (d.ready ? ' · 통산 ' + (d.rs.assist.total || 0) : ''), 'bg-sky-50') +
+      tile('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', d.mom + '회', '시즌 ' + rankTxt(d.momRank) + (d.ready ? ' · 통산 ' + (d.rs.mom.total || 0) + '회' : ''), 'bg-violet-50') +
+      tile('<i class="fa-solid fa-shield-halved text-sky-600"></i>', '오늘의 수비수', d.defA + '회', '시즌 ' + rankTxt(d.defRank) + (d.ready ? ' · 통산 ' + (d.rs.def.total || 0) + '회' : ''), 'bg-blue-50') +
+      tile('<i class="fa-solid fa-hand text-emerald-600"></i>', '클린시트', d.gkA + '쿼터', '시즌 ' + rankTxt(d.gkaRank) + (d.ready ? ' · 통산 ' + (d.rs.gka.total || 0) + '쿼터' : ''), 'bg-emerald-50') +
+      tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ) + '점', 'GK ' + (d.ready ? (d.rs.dev.gkYear || 0) : d.gkQ) + ' · 심판 ' + (d.ready ? (d.rs.dev.refYear || 0) : d.refQ) + ' · 카풀 ' + (d.ready ? (d.rs.dev.cpYear || 0) : 0), 'bg-rose-50') +
       '</div>';
 
     var per = d.played ? Math.round((d.goals + d.assists) / d.played * 100) / 100 : 0;
     var fun =
-      '<div class="bg-white rounded-2xl shadow-sm p-4 space-y-2">' +
+      '<div class="bg-amber-50 rounded-2xl shadow-sm p-4 space-y-2">' +
         '<h4 class="text-sm font-bold text-gray-800"><i class="fa-solid fa-wand-magic-sparkles text-amber-500 mr-1.5"></i>이번 시즌 하이라이트</h4>' +
         '<div class="grid grid-cols-3 gap-2 text-center">' +
           fs('경기당 공격P', per) + fs('멀티골 경기', d.multi) + fs('해트트릭', d.hat) +
@@ -11073,9 +11073,9 @@
     var logHtml;
     var recent = d.log.slice(-8).reverse();
     if (!recent.length) {
-      logHtml = '<div class="bg-white rounded-2xl shadow-sm p-6 text-center text-sm text-gray-400">아직 이번 시즌 출전 기록이 없어요.</div>';
+      logHtml = '<div class="bg-slate-50 rounded-2xl shadow-sm p-6 text-center text-sm text-gray-400">아직 이번 시즌 출전 기록이 없어요.</div>';
     } else {
-      logHtml = '<div class="bg-white rounded-2xl shadow-sm p-4"><h4 class="text-sm font-bold text-gray-800 mb-1"><i class="fa-solid fa-calendar-days text-gray-500 mr-1.5"></i>최근 경기</h4><div class="divide-y divide-gray-100">' +
+      logHtml = '<div class="bg-slate-50 rounded-2xl shadow-sm p-4"><h4 class="text-sm font-bold text-gray-800 mb-1"><i class="fa-solid fa-calendar-days text-gray-500 mr-1.5"></i>최근 경기</h4><div class="divide-y divide-gray-100">' +
         recent.map(function (r) {
           var m = r.m;
           var badge = r.res ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ' +
@@ -11114,7 +11114,7 @@
     return '<div class="bg-white/10 rounded-xl py-2"><p class="text-xl font-extrabold">' + v + '</p><p class="text-[10px] text-red-100">' + label + '</p></div>';
   }
   function fs(label, v) {
-    return '<div class="bg-gray-50 rounded-xl py-2"><p class="text-lg font-extrabold text-gray-900">' + v + '</p><p class="text-[10px] text-gray-500">' + label + '</p></div>';
+    return '<div class="bg-white/70 rounded-xl py-2"><p class="text-lg font-extrabold text-gray-900">' + v + '</p><p class="text-[10px] text-gray-500">' + label + '</p></div>';
   }
   function pairHtml(title, list, icon) {
     if (!list.length) return '';
@@ -14148,7 +14148,7 @@
           .getInsights(tok(), selectedYear);
       }
 
-      function card(inner) { return '<div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 space-y-3">' + inner + '</div>'; }
+      function card(inner, bg) { return '<div class="' + (bg || 'bg-white') + ' rounded-2xl shadow-sm border border-gray-100 p-4 space-y-3">' + inner + '</div>'; }
       function seg() {
         return '<div class="grid grid-cols-2 gap-1 bg-gray-200/70 p-1 rounded-xl text-[11px] font-bold">' +
           [['year', selectedYear + ' 시즌'], ['total', '통산']].map(function (x) {
@@ -14243,12 +14243,12 @@
           ownedHtml +
           (nextHtml ? '<p class="text-[11px] font-bold text-gray-500 pt-1">다음 목표</p>' + nextHtml : '') +
           '<button type="button" id="ins-all" class="w-full text-[11px] font-bold text-gray-500 hover:text-gray-700 pt-1">' + (showAll ? '전체 배지 접기 <i class="fa-solid fa-chevron-up"></i>' : '전체 배지 보기 <i class="fa-solid fa-chevron-down"></i>') + '</button>' +
-          allHtml
+          allHtml, 'bg-yellow-50'
         ) + card(
           '<div class="flex items-center justify-between gap-2"><h4 class="text-sm font-bold text-gray-800 shrink-0"><i class="fa-solid fa-people-arrows text-sky-500 mr-1.5"></i>내 케미</h4><div class="w-40">' + seg() + '</div></div>' +
           '<div><p class="text-[11px] font-bold text-gray-500 mb-1">같은 팀일 때 승률 좋은 동료</p>' + partnerHtml + '</div>' +
           '<div class="pt-1 border-t border-gray-100"><p class="text-[11px] font-bold text-gray-500 mb-1 pt-2">골 합작 많은 동료 (도움·득점 양방향)</p>' + duoMine + '</div>' +
-          '<p class="text-[10px] text-gray-400">승률은 1팀 vs 2팀 경기만, 각 경기 당시 팀 기준이에요.</p>'
+          '<p class="text-[10px] text-gray-400">승률은 1팀 vs 2팀 경기만, 각 경기 당시 팀 기준이에요.</p>', 'bg-sky-50'
         );
 
       }
@@ -14266,7 +14266,7 @@
         if (!box || !currentUser) return;
         paintHeroBadges();
         if (!ins || insYear !== String(selectedYear)) {
-          box.innerHTML = card('<p class="text-xs text-gray-400 text-center py-2"><i class="fa-solid fa-spinner fa-spin mr-1"></i>배지·케미 불러오는 중…</p>');
+          box.innerHTML = card('<p class="text-xs text-gray-400 text-center py-2"><i class="fa-solid fa-spinner fa-spin mr-1"></i>배지·케미 불러오는 중…</p>', 'bg-slate-50');
           load();
           return;
         }
@@ -17497,7 +17497,7 @@
         var head = '<div class="flex items-center justify-between">' +
           '<h4 class="text-sm font-bold text-gray-800"><i class="fa-solid fa-person-running text-emerald-500 mr-1.5"></i>내 활동량 <span class="text-[10px] font-normal text-gray-400"><i class="fa-solid fa-lock mr-0.5"></i>나만 보기</span></h4>' +
           '<button type="button" onclick="actOpen()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"><i class="fa-solid fa-plus mr-1"></i>기록 올리기</button></div>';
-        if (!acts) { box.innerHTML = '<div class="bg-white rounded-2xl shadow-sm p-4 space-y-3">' + head + '<p class="text-xs text-gray-400 text-center py-3">불러오는 중...</p></div>'; return; }
+        if (!acts) { box.innerHTML = '<div class="bg-emerald-50 rounded-2xl shadow-sm p-4 space-y-3">' + head + '<p class="text-xs text-gray-400 text-center py-3">불러오는 중...</p></div>'; return; }
         var mine = acts.filter(function (a) { return a.date.slice(0, 4) === year; });
         var body;
         if (!acts.length) {
@@ -17505,7 +17505,7 @@
         } else {
           var tot = 0, best = null, topSp = 0, topSpr = 0;
           mine.forEach(function (a) { tot += a.km; if (!best || a.km > best.km) best = a; topSp = Math.max(topSp, a.top); topSpr = Math.max(topSpr, a.sprints); });
-          var tile = function (v, l) { return '<div class="bg-gray-50 rounded-xl py-2 text-center"><p class="text-base font-extrabold text-gray-900">' + v + '</p><p class="text-[10px] text-gray-500">' + l + '</p></div>'; };
+          var tile = function (v, l) { return '<div class="bg-white/70 rounded-xl py-2 text-center"><p class="text-base font-extrabold text-gray-900">' + v + '</p><p class="text-[10px] text-gray-500">' + l + '</p></div>'; };
           body = (mine.length ? '<div class="grid grid-cols-4 gap-1.5">' +
               tile(tot.toFixed(1), year + ' 총 km') +
               tile((tot / mine.length).toFixed(1), '평균 km') +
@@ -17517,12 +17517,12 @@
                 '<span class="min-w-0"><span class="block text-[11px] text-gray-400 truncate">' + fmtDate(a.date) + (a.place ? ' · ' + esc(a.place) : '') + '</span>' +
                 '<span class="block text-sm font-extrabold text-gray-900">' + a.km.toFixed(2) + ' km <span class="text-xs font-bold text-gray-500">' + fmtSec(a.sec) + '</span></span></span>' +
                 '<span class="shrink-0 flex items-center gap-1 text-[11px] font-bold">' +
-                  (a.sprints ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700"><i class="fa-solid fa-bolt mr-0.5"></i>' + a.sprints + '</span>' : '') +
+                  (a.sprints ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700"><i class="fa-solid fa-bolt mr-0.5"></i>' + a.sprints + '</span>' : '') +
                   (a.top ? '<span class="px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">' + a.top.toFixed(1) + ' km/h</span>' : '') +
                 '</span></button>';
             }).join('') + '</div>';
         }
-        box.innerHTML = '<div class="bg-white rounded-2xl shadow-sm p-4 space-y-3">' + head + body + '</div>';
+        box.innerHTML = '<div class="bg-emerald-50 rounded-2xl shadow-sm p-4 space-y-3">' + head + body + '</div>';
       }
 
       function load() {
