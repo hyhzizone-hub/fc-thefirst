@@ -398,7 +398,7 @@
       if (done) return;
       done = true; pending = null; clearTimeout(timer);
       if (noResponse) { reloadApp(); return; }
-      if (handled) { if (depth === 0) pushGuard(); return; }
+      if (handled) { pushGuard(); return; }   // 막이를 다시 깔아 다음 뒤로 가기도 앱 안에서 처리되게 함
       // 첫 화면: 2초 안에 한 번 더 누르면 종료, 아니면 안내만
       var now = Date.now();
       if (now - lastExitTap < 2000) {
