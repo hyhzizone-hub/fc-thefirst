@@ -13118,7 +13118,7 @@
         if (closeTopModal()) return true;
         var pe = document.getElementById('pos-edit-panel');
         if (pe && !pe.classList.contains('hidden') && typeof togglePosEdit === 'function') { togglePosEdit(); return true; }
-        if (typeof currentView !== 'undefined' && ['roster-list','carpool','meet','random','suggest','rules','poll','prediction','admin'].indexOf(currentView) >= 0) { switchView('more'); window.scrollTo(0, 0); return true; }
+        if (typeof currentView !== 'undefined' && ['roster-list','carpool','meet','random','suggest','rules','poll','prediction','admin'].indexOf(currentView) >= 0) { switchView(window.fcMoreBackTarget ? window.fcMoreBackTarget() : 'more'); window.scrollTo(0, 0); return true; }
         if (typeof currentView !== 'undefined' && currentView !== 'roster') { switchView('roster'); return true; }
         return false;   // 첫 화면이면 종료
       }
@@ -19048,6 +19048,9 @@
       var MORE_VIEWS = ['roster-list', 'carpool', 'meet', 'random', 'suggest', 'rules', 'poll', 'prediction', 'admin'];
       var pendingMore = false;   // 더보기 칸을 눌러 이동 중인지
       var moreVia = false;       // 지금 화면이 더보기 쪽인지 (명단·설정처럼 홈 화면을 쓰는 경우 포함)
+      var moreFromHome = false;  // 더보기 안 메뉴에 홈에서 바로 들어왔는지 (뒤로 가면 홈으로)
+      // 뒤로 가기 처리(위쪽)에서 더보기 안 메뉴의 돌아갈 곳을 물어봄
+      window.fcMoreBackTarget = function () { return moreFromHome ? 'roster' : 'more'; };
 
       /* ---------- 모양 ---------- */
       var st = document.createElement('style');
@@ -19214,7 +19217,14 @@
       var oSwitch = switchView;
       switchView = function (view) {
         if (view === 'poll' && !(typeof currentUser !== 'undefined' && currentUser)) view = 'roster';
+        var prevView = currentView;
         var r = oSwitch.call(this, view);
+        // 더보기 안 메뉴에 들어온 길을 기억: 더보기에서 왔으면 더보기로, 홈에서 바로 왔으면 홈으로 돌아감
+        if (MORE_VIEWS.indexOf(currentView) >= 0 && prevView !== currentView) {
+          moreFromHome = !pendingMore && prevView !== 'more' && MORE_VIEWS.indexOf(prevView) < 0;
+        } else if (currentView === 'more' || currentView === 'roster') {
+          moreFromHome = false;
+        }
         pollView.classList.toggle('hidden', currentView !== 'poll');
         if (pendingMore) { moreVia = true; pendingMore = false; }
         else moreVia = (currentView === 'more' || MORE_VIEWS.indexOf(currentView) >= 0);
