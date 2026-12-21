@@ -1528,7 +1528,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.13';
+    var FC_BUILD = 'rev.14';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -5132,8 +5132,8 @@
       const topDefender = ready ? topOf((recordStats.defender || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
       const topKeeper = ready ? topOf((recordStats.keeper || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
       const topDevotion = ready ? topOf((recordStats.devotion || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
-      const row = (label, value) => `
-        <div class="flex items-center justify-between gap-3 py-2">
+      const row = (label, value, bg) => `
+        <div class="flex items-center justify-between gap-3 py-2 px-3 rounded-xl ${bg || 'bg-gray-50'}">
           <span class="text-sm text-gray-500 shrink-0">${label}</span>
           <span class="text-sm font-extrabold text-gray-900 text-right break-keep">${value}</span>
         </div>`;
@@ -5155,10 +5155,10 @@
             .reduce((a, x) => a + (Number(x.km) || 0), 0);
           dist = tot.toFixed(1) + ' km';
         }
-        myHtml = `<div class="divide-y divide-gray-100">
-          ${row('출전', me.playedCount + '회')}
-          ${row('골 · 도움', ready ? (myGoal.year || 0) + '골 · ' + (myAssist.year || 0) + '도움' : '집계 중…')}
-          ${row('활동 거리 합계', dist)}
+        myHtml = `<div class="space-y-1.5">
+          ${row('출전', me.playedCount + '회', 'bg-red-50')}
+          ${row('골 · 도움', ready ? (myGoal.year || 0) + '골 · ' + (myAssist.year || 0) + '도움' : '집계 중…', 'bg-orange-50')}
+          ${row('활동 거리 합계', dist, 'bg-emerald-50')}
         </div>
         <p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-lock mr-0.5"></i>활동 기록은 본인만 봐요.</p>`;
       }
@@ -5171,16 +5171,16 @@
         </div>
         <div class="bg-white rounded-2xl shadow-sm p-4">
           <h4 class="text-sm font-bold text-gray-800 mb-1"><i class="fa-solid fa-trophy text-amber-500 mr-1.5"></i>팀 기록</h4>
-          <div class="divide-y divide-gray-100">
-            ${row('전체 경기', ready ? recordStats.matchCount + '경기' : '집계 중…')}
-            ${row('총 골 · 도움', ready ? sumYear(recordStats.goals) + '골 · ' + sumYear(recordStats.assists) + '도움' : '집계 중…')}
-            ${row('최다 출석', topText(topAttend, '회', false))}
-            ${row('최다 득점', topText(topGoal, '골', true))}
-            ${row('최다 도움', topText(topAssist, '도움', true))}
-            ${row('최다 M.O.M', topText(topMom, '회', true))}
-            ${row('최다 수비수', topText(topDefender, '회', true))}
-            ${row('최다 골키퍼', topText(topKeeper, '쿼터', true))}
-            ${row('최다 헌신', topText(topDevotion, '점', true))}
+          <div class="space-y-1.5">
+            ${row('전체 경기', ready ? recordStats.matchCount + '경기' : '집계 중…', 'bg-amber-50')}
+            ${row('총 골 · 도움', ready ? sumYear(recordStats.goals) + '골 · ' + sumYear(recordStats.assists) + '도움' : '집계 중…', 'bg-indigo-50')}
+            ${row('최다 출석', topText(topAttend, '회', false), 'bg-red-50')}
+            ${row('최다 득점', topText(topGoal, '골', true), 'bg-orange-50')}
+            ${row('최다 도움', topText(topAssist, '도움', true), 'bg-sky-50')}
+            ${row('최다 M.O.M', topText(topMom, '회', true), 'bg-violet-50')}
+            ${row('최다 수비수', topText(topDefender, '회', true), 'bg-blue-50')}
+            ${row('최다 골키퍼', topText(topKeeper, '쿼터', true), 'bg-emerald-50')}
+            ${row('최다 헌신', topText(topDevotion, '점', true), 'bg-rose-50')}
           </div>
           <p class="text-[11px] text-gray-400 mt-2">출석은 실제 경기 기록으로 세고, 게스트는 계산에서 빼요.</p>
         </div>
