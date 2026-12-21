@@ -909,7 +909,7 @@
       </div>
     </div>
 
-    <!-- 8. 통계 화면 (요약 / 출석 / 득점 / 도움 / M.O.M / 헌신 / 전적) -->
+    <!-- 8. 통계 화면 (결산 / 출석 / 순위 / 전적) -->
     <div id="view-stats" class="hidden space-y-4">
       <div class="flex items-center justify-between bg-white p-3 rounded-xl shadow-sm">
         <span class="text-xs font-bold text-gray-700 flex items-center gap-1.5">
@@ -919,12 +919,11 @@
       </div>
 
       <!-- 통계 종류 선택: 큰 묶음 4개 + 순위 종류 -->
-      <div class="grid grid-cols-5 gap-1 bg-gray-200/70 p-1 rounded-xl text-xs font-bold">
-        <button id="sub-summary" onclick="setStatsSub('summary')" class="py-2 rounded-lg transition">요약</button>
+      <div class="grid grid-cols-4 gap-1 bg-gray-200/70 p-1 rounded-xl text-xs font-bold">
+        <button id="sub-summary" onclick="setStatsSub('summary')" class="py-2 rounded-lg transition">결산</button>
         <button id="sub-attend" onclick="setStatsSub('attend')" class="py-2 rounded-lg transition">출석</button>
         <button id="sub-rank" onclick="setStatsSub(lastRankSub)" class="py-2 rounded-lg transition">순위</button>
         <button id="sub-team" onclick="setStatsSub('team')" class="py-2 rounded-lg transition">전적</button>
-        <button id="sub-wrap" onclick="setStatsSub('wrap')" class="py-2 rounded-lg transition">결산</button>
       </div>
       <!-- [순위]를 골랐을 때만: 순위 종류 -->
       <div id="rank-chips" class="hidden grid grid-cols-3 gap-1.5 text-xs font-bold -mt-2">
@@ -936,14 +935,12 @@
         <button id="sub-devotion" onclick="setStatsSub('devotion')" class="py-1.5 rounded-full transition whitespace-nowrap">헌신</button>
       </div>
 
-      <!-- 요약: 내 기록 + 시즌 시상 -->
+      <!-- 결산: 시즌 전체 기록 + 내 기록 (요약과 합침) -->
       <div id="stats-summary" class="space-y-4">
+        <div id="stats-wrap" class="space-y-4"></div>
         <div id="my-record-card"></div>
-        <div id="awards-card"></div>
+        <div id="stats-activity"></div>
       </div>
-
-      <!-- 시즌 결산 -->
-      <div id="stats-wrap" class="hidden space-y-4"></div>
 
       <!-- 출석 통계 -->
       <div id="stats-attend" class="hidden space-y-4">
@@ -1528,7 +1525,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.14';
+    var FC_BUILD = 'rev.15';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -2124,7 +2121,7 @@
       recordStats = null;
       loadData();
       if (statsSub === 'team') renderTeamStats();
-      else if (statsSub !== 'attend') { if (statsSub === 'wrap') renderSeasonWrap(); loadRecordStats(); }
+      else if (statsSub !== 'attend') { if (statsSub === 'summary') renderSummary(); loadRecordStats(); }
     }
 
     // 상단 로고를 누르면 명단(초기 화면)으로 이동
@@ -2490,7 +2487,6 @@
           } else if (currentView === 'stats') {
             if (statsSub === 'attend') renderStats();
             else if (statsSub === 'summary') renderSummary();
-            else if (statsSub === 'wrap') renderSeasonWrap();
             else if (statsSub === 'team') renderTeamStats();
           } else if (currentView === 'random') {
             renderRandom();
@@ -4872,14 +4868,14 @@
     }
 
     /* ====================================================
-       통계 (요약 / 출석 / 득점 / 도움 / M.O.M / 헌신 / 전적)
+       통계 (결산 / 출석 / 순위 / 전적)
        ==================================================== */
     const RANK_SUBS = ['goal', 'assist', 'mom', 'defender', 'keeper', 'devotion'];
     let lastRankSub = 'goal';   // [순위]를 누르면 마지막에 본 순위로
     function updateSubStyles() {
       const inRank = RANK_SUBS.includes(statsSub);
       if (inRank) lastRankSub = statsSub;
-      ['summary', 'attend', 'rank', 'team', 'wrap'].forEach(k => {
+      ['summary', 'attend', 'rank', 'team'].forEach(k => {
         const on = k === 'rank' ? inRank : statsSub === k;
         document.getElementById('sub-' + k).className = 'py-2 rounded-lg transition ' +
           (on ? 'bg-white text-blue-900 shadow-sm' : 'text-gray-500 hover:text-gray-700');
@@ -4898,8 +4894,7 @@
       document.getElementById('stats-summary').classList.toggle('hidden', sub !== 'summary');
       document.getElementById('stats-attend').classList.toggle('hidden', sub !== 'attend');
       document.getElementById('stats-team').classList.toggle('hidden', sub !== 'team');
-      document.getElementById('stats-wrap').classList.toggle('hidden', sub !== 'wrap');
-      document.getElementById('stats-record').classList.toggle('hidden', ['summary', 'attend', 'team', 'wrap'].includes(sub));
+      document.getElementById('stats-record').classList.toggle('hidden', ['summary', 'attend', 'team'].includes(sub));
 
       if (sub === 'attend') {
         renderStats();
@@ -4912,11 +4907,9 @@
       }
       if (recordStats && String(recordStats.year) === String(selectedYear)) {
         if (sub === 'summary') renderSummary();
-        else if (sub === 'wrap') renderSeasonWrap();
         else renderRecordStats();
       } else {
         if (sub === 'summary') renderSummary();   // 기록 통계가 올 때까지 출석 정보만 먼저 표시
-        if (sub === 'wrap') renderSeasonWrap();
         loadRecordStats();
       }
     }
@@ -4940,7 +4933,6 @@
           fcBootEnd('stats');
           recordStats = res;
           if (statsSub === 'summary') renderSummary();
-          else if (statsSub === 'wrap') renderSeasonWrap();
           else if (['goal', 'assist', 'mom', 'defender', 'keeper', 'devotion'].includes(statsSub)) renderRecordStats();
         })
         .withFailureHandler(function() {
@@ -4951,14 +4943,14 @@
         .getRecordStats(selectedYear, currentUser ? currentUser.token : '');
     }
 
-    // 요약: 내 기록 카드 + 시즌 시상
+    // 결산: 시즌 전체 기록 + 내 기록 카드
     function statsReady() {
       return !!(recordStats && String(recordStats.year) === String(selectedYear));
     }
 
     function renderSummary() {
+      renderSeasonWrap();
       renderMyRecord();
-      renderAwards();
     }
 
     function renderMyRecord() {
@@ -5035,63 +5027,7 @@
       };
     }
 
-    function renderAwards() {
-      const box = document.getElementById('awards-card');
-      const ready = statsReady();
-      const members = players.filter(p => !p.isGuest);
-      const thisYear = String(new Date().getFullYear()) === String(selectedYear);
-
-      const rows = [
-        { icon: '<i class="fa-solid fa-calendar-check text-blue-500"></i>', title: '출석왕', tone: 'text-blue-600', unit: '회', needRecord: false,
-          top: topOf(members.map(p => ({ name: p.name, label: nameLabelOf(p), memberId: p.memberId, value: p.playedCount }))) },
-        { icon: '<i class="fa-solid fa-futbol text-orange-500"></i>', title: '득점왕', tone: 'text-orange-600', unit: '골', needRecord: true,
-          top: ready ? topOf(recordStats.goals.map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null },
-        { icon: '<i class="fa-solid fa-handshake-angle text-sky-500"></i>', title: '도움왕', tone: 'text-sky-600', unit: '도움', needRecord: true,
-          top: ready ? topOf(recordStats.assists.map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null },
-        { icon: '<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', title: '헌신왕', tone: 'text-emerald-600', unit: '점', needRecord: true,
-          top: ready ? topOf(recordStats.devotion.map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null },
-        { icon: '<i class="fa-solid fa-crown text-violet-500"></i>', title: '올해의 선수', tone: 'text-violet-600', pre: 'M.O.M ', unit: '회', needRecord: true,
-          top: ready ? topOf(recordStats.mom.map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null },
-        { icon: '<i class="fa-solid fa-shield-halved text-indigo-600"></i>', title: '올해의 수비수', tone: 'text-indigo-600', pre: '오늘의 수비수 ', unit: '회', needRecord: true,
-          top: ready ? topOf((recordStats.defender || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null },
-        { icon: '<i class="fa-solid fa-hand text-teal-600"></i>', title: '올해의 골키퍼', tone: 'text-teal-600', pre: '클린시트 ', unit: '쿼터', needRecord: true,
-          top: ready ? topOf((recordStats.keeper || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null }
-      ];
-
-      const rowHtml = rows.map(r => {
-        let body;
-        if (r.needRecord && !ready) {
-          body = '<span class="text-xs text-gray-300">집계 중…</span>';
-        } else if (!r.top) {
-          body = '<span class="text-xs text-gray-300">기록 없음</span>';
-        } else {
-          const mine = currentUser && r.top.mine;
-          body = `
-            <div class="text-right">
-              <p class="text-sm font-extrabold ${mine ? 'text-amber-600' : 'text-gray-900'}">
-                ${r.top.names.map(esc).join(', ')}${r.top.names.length > 1 ? ' <span class="text-[10px] font-bold text-gray-400">공동</span>' : ''}
-              </p>
-              <p class="text-[11px] text-gray-400">${r.pre || ''}${r.top.value}${r.unit}</p>
-            </div>`;
-        }
-        return `
-          <div class="flex items-center justify-between gap-2 min-h-[56px] py-2">
-            <span class="text-sm font-extrabold ${r.tone || 'text-gray-700'} shrink-0">${r.icon} ${r.title}</span>
-            ${body}
-          </div>`;
-      }).join('');
-
-      box.innerHTML = `
-        <div class="bg-white rounded-2xl shadow-sm p-4">
-          <h4 class="text-sm font-bold text-gray-800 flex items-center gap-2 mb-1">
-            <i class="fa-solid fa-trophy text-amber-500"></i> ${selectedYear} 시즌 시상${thisYear ? ' <span class="text-[11px] font-normal text-gray-400">(진행 중)</span>' : ''}
-          </h4>
-          <div class="divide-y divide-gray-100">${rowHtml}</div>
-        </div>`;
-    }
-
-
-    /* ----- 시즌 결산 (팀 기록 + 내 기록, 활동 거리는 본인만) ----- */
+    /* ----- 시즌 결산 (팀 기록 + 활동 거리, 활동 거리는 본인만) ----- */
     var seasonWrapActs = null, seasonWrapActsKey = '', seasonWrapActsBusy = false;
     function loadSeasonWrapActs() {
       if (!currentUser || seasonWrapActsBusy) return;
@@ -5103,13 +5039,13 @@
           seasonWrapActsBusy = false;
           seasonWrapActs = (res && res.list) || [];
           seasonWrapActsKey = key;
-          if (statsSub === 'wrap') renderSeasonWrap();
+          if (statsSub === 'summary') renderSeasonWrap();
         })
         .withFailureHandler(function() {
           seasonWrapActsBusy = false;
           seasonWrapActs = [];
           seasonWrapActsKey = key;
-          if (statsSub === 'wrap') renderSeasonWrap();
+          if (statsSub === 'summary') renderSeasonWrap();
         })
         .getMyActivities(currentUser.token);
     }
@@ -5117,6 +5053,7 @@
     function renderSeasonWrap() {
       const box = document.getElementById('stats-wrap');
       if (!box) return;
+      const actBox = document.getElementById('stats-activity');
       const ready = statsReady();
       const members = players.filter(p => !p.isGuest);
       const sumYear = list => (list || []).reduce((a, x) => a + (Number(x.year) || 0), 0);
@@ -5135,18 +5072,12 @@
       const row = (label, value, bg) => `
         <div class="flex items-center justify-between gap-3 py-2 px-3 rounded-xl ${bg || 'bg-gray-50'}">
           <span class="text-sm text-gray-500 shrink-0">${label}</span>
-          <span class="text-sm font-extrabold text-gray-900 text-right break-keep">${value}</span>
+          <span class="text-sm font-extrabold text-gray-900 text-right break-keep min-w-0">${value}</span>
         </div>`;
 
-      let myHtml;
-      if (!currentUser) {
-        myHtml = '<p class="text-sm text-gray-500 text-center py-3">로그인하면 내 기록을 볼 수 있어요.</p>';
-      } else {
+      let myHtml = '';
+      if (currentUser) {
         loadSeasonWrapActs();
-        const me = members.find(p => isMe(p.memberId, p.name)) || { playedCount: 0 };
-        const find = list => (ready ? (list.find(x => isMe(x.memberId, x.name)) || {}) : {});
-        const myGoal = find(ready ? recordStats.goals : []);
-        const myAssist = find(ready ? recordStats.assists : []);
         const key = String(currentUser.memberId || currentUser.name || '');
         let dist = '…';
         if (seasonWrapActs && seasonWrapActsKey === key) {
@@ -5155,12 +5086,14 @@
             .reduce((a, x) => a + (Number(x.km) || 0), 0);
           dist = tot.toFixed(1) + ' km';
         }
-        myHtml = `<div class="space-y-1.5">
-          ${row('출전', me.playedCount + '회', 'bg-red-50')}
-          ${row('골 · 도움', ready ? (myGoal.year || 0) + '골 · ' + (myAssist.year || 0) + '도움' : '집계 중…', 'bg-orange-50')}
-          ${row('활동 거리 합계', dist, 'bg-emerald-50')}
-        </div>
-        <p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-lock mr-0.5"></i>활동 기록은 본인만 봐요.</p>`;
+        myHtml = `
+        <div class="bg-white rounded-2xl shadow-sm p-4">
+          <h4 class="text-sm font-bold text-gray-800 mb-1"><i class="fa-solid fa-person-running text-emerald-600 mr-1.5"></i>내 활동량</h4>
+          <div class="space-y-1.5">
+            ${row('활동 거리 합계', dist, 'bg-emerald-50')}
+          </div>
+          <p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-lock mr-0.5"></i>활동 기록은 본인만 봐요.</p>
+        </div>`;
       }
 
       box.innerHTML = `
@@ -5183,11 +5116,8 @@
             ${row('최다 헌신', topText(topDevotion, '점', true), 'bg-rose-50')}
           </div>
           <p class="text-[11px] text-gray-400 mt-2">출석은 실제 경기 기록으로 세고, 게스트는 계산에서 빼요.</p>
-        </div>
-        <div class="bg-white rounded-2xl shadow-sm p-4">
-          <h4 class="text-sm font-bold text-gray-800 mb-1"><i class="fa-solid fa-id-card text-blue-900 mr-1.5"></i>내 기록</h4>
-          ${myHtml}
         </div>`;
+      if (actBox) actBox.innerHTML = myHtml;
     }
 
     function renderRecordStats() {
@@ -14232,7 +14162,7 @@
       window.MEDAL_SERIES_ORDER = SERIES_ORDER;
     })();
 
-    // ===== 업적 배지 · 케미 분석 (통계 › 요약의 '내 기록' 아래 + 명단 이름 옆 배지) =====
+    // ===== 업적 배지 · 케미 분석 (통계 › 결산의 '내 기록' 아래 + 명단 이름 옆 배지) =====
     (function () {
       function $(id) { return document.getElementById(id); }
       function tok() { return (currentUser && currentUser.token) || ''; }
@@ -14244,8 +14174,8 @@
       var PRIORITY = ['m10', 'g30', 's10', 'hat', 'm3', 'g10', 'a10', 'cs5', 'cp5', 'p30', 's5', 'm1', 'a1', 'g1'];
 
       function ensureBoxes() {
-        var rec = $('my-record-card'), aw = $('awards-card');
-        if (aw && !$('club-chem-card')) { var b = document.createElement('div'); b.id = 'club-chem-card'; aw.parentNode.insertBefore(b, aw.nextSibling); }
+        var rec = $('stats-activity') || $('my-record-card');
+        if (rec && !$('club-chem-card')) { var b = document.createElement('div'); b.id = 'club-chem-card'; rec.parentNode.insertBefore(b, rec.nextSibling); }
       }
 
       function load(force) {
