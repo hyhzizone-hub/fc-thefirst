@@ -175,10 +175,13 @@
   function standalone() {
     try { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; } catch (e) { return false; }
   }
-  function pushGuard() {
+  function pushGuard(limit) {
+    // 막이가 너무 쌓이면 종료할 때 거슬러 나갈 칸 수와 어긋날 수 있어 상한을 둠
+    if (depth >= (limit || 16)) return false;
     depth++;
-    try { history.pushState({ fcb: depth }, ''); } catch (e) {}
+    try { history.pushState({ fcb: depth }, ''); } catch (e) { depth--; return false; }
     stale = !activeNow();
+    return true;
   }
   function stateDepth() {
     return (history.state && typeof history.state.fcb === 'number') ? history.state.fcb : -1;
@@ -236,7 +239,15 @@
       }
     }
     else if (d.fcType === 'back-result' && pending) pending(!!d.handled);
-    else if (d.fcType === 'tap' && inited && stale) { pushGuard(); stale = false; }
+    else if (d.fcType === 'tap' && inited && !exiting) {
+      // 화면을 누를 때마다 사용자 동작으로 막이를 쌓아 둠.
+      // 뒤로 가기 처리 뒤에 다시 까는 막이는 사용자 동작 없이 만들어져서
+      // 크롬이 다음 뒤로 가기에서 건너뛰는데, 아래에 눌러서 만든 막이가
+      // 여러 칸 있으면 그 칸에 닿아 뒤로 가기를 앱 안에서 계속 처리할 수 있음.
+      // (더보기→관리→접속현황에서 뒤로 가기를 계속 누르면 더보기에서 종료되던 문제)
+      if (activeNow()) { while (pushGuard(12)) {} stale = false; }
+      else if (pushGuard(12)) stale = false;
+    }
   });
 
   // '한 번 더 누르면 종료' 안내 (2초)
@@ -281,7 +292,7 @@
     try {
       if (fr) {
         // 같은 주소를 다시 넣으면 오래 멈춘 화면이 그대로 남을 수 있어, 표시값을 붙여 확실히 새로 불러옴
-        var appHtml = window.APP_HTML || 'app.html?v=202612211';
+        var appHtml = window.APP_HTML || 'app.html?v=202612212';
         fr.src = appHtml + (appHtml.indexOf('?') >= 0 ? '&' : '?') + 'fcResume=' + now;
       } else location.reload();
     } catch (e) { try { location.reload(); } catch (x) {} }
@@ -392,7 +403,7 @@
 
   // 뒤로 가기 한 번을 앱 안에서 처리: 팝업 닫기 → 메인 화면 → 종료 안내 순
   function processBack() {
-    if (pending) { if (depth === 0 && inited) pushGuard(); return; }
+    if (pending) { if (inited) pushGuard(); return; }
     var done = false;
     function finish(handled, noResponse) {
       if (done) return;
@@ -409,7 +420,7 @@
         return;
       }
       lastExitTap = now;
-      if (depth === 0) pushGuard();
+      pushGuard();   // 안내 뒤에도 막이를 다시 깔아, 다음 뒤로 가기도 앱 안에서 받아 종료 여부를 가림
       exitToast();
     }
     var timer = setTimeout(function () { finish(false, true); }, 800);
@@ -456,7 +467,7 @@
     exiting = false; expectForward = false; pending = null; lastExitTap = 0;
     var s = stateDepth();
     if (s >= 0) depth = s;
-    if (inited && depth === 0) pushGuard();
+    if (inited) pushGuard();
     resumePending = true;
     checkResume(true);
   });
