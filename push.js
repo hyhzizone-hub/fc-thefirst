@@ -28,7 +28,7 @@
       Promise.resolve(p).then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
     });
   }
-  var ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/;
+  function originOk(e) { return e.origin === location.origin; }
   var SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
   var messaging = null, loading = null;
   // 사용자가 앱에서 직접 알림을 끈 기기 표시. 폰 권한은 '허용'으로 남아 있어서,
@@ -119,7 +119,7 @@
   }
 
   window.addEventListener('message', function (e) {
-    if (!ORIGIN_RE.test(e.origin)) return;
+    if (!originOk(e)) return;
     var d = e.data || {};
     function reply(m) { try { e.source.postMessage(m, e.origin); } catch (x) {} }
     if (d.fcType === 'push-status') {
@@ -149,7 +149,7 @@
 //  4) 앱 화면이 응답하지 않으면(빈 화면 상태) 앱 화면을 다시 불러옴.
 (function () {
   var appWin = null;
-  var ORIGIN_OK = /^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|google\.com)$/;
+  function originOk(e) { return e.origin === location.origin; }
   var pending = null;
   var inited = false;
   var depth = 0;
@@ -206,7 +206,7 @@
   }
 
   window.addEventListener('message', function (e) {
-    if (!ORIGIN_OK.test(e.origin)) return;
+    if (!originOk(e)) return;
     var d = e.data || {};
     if (d.fcType === 'back-hello') {
       appWin = e.source;
@@ -279,9 +279,10 @@
     inited = false; depth = 0; appWin = null;
     var fr = document.getElementById('app');
     try {
-      if (fr && window.EXEC_URL) {
+      if (fr) {
         // 같은 주소를 다시 넣으면 오래 멈춘 화면이 그대로 남을 수 있어, 표시값을 붙여 확실히 새로 불러옴
-        fr.src = window.EXEC_URL + (window.EXEC_URL.indexOf('?') >= 0 ? '&' : '?') + 'fcResume=' + now;
+        var appHtml = window.APP_HTML || 'app.html?v=20261221';
+        fr.src = appHtml + (appHtml.indexOf('?') >= 0 ? '&' : '?') + 'fcResume=' + now;
       } else location.reload();
     } catch (e) { try { location.reload(); } catch (x) {} }
     setTimeout(init, 6000);

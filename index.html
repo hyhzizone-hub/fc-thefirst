@@ -6,8 +6,6 @@
   <title>FC 더퍼스트</title>
   <meta name="theme-color" content="#0a0a0a">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="preconnect" href="https://script.google.com" crossorigin>
-  <link rel="dns-prefetch" href="https://script.google.com">
   <link rel="preconnect" href="https://obhhkjgqjpskkadvmcxv.supabase.co" crossorigin>
   <link rel="dns-prefetch" href="https://obhhkjgqjpskkadvmcxv.supabase.co">
   <link rel="preload" as="image" href="icon-192.png">
@@ -82,11 +80,12 @@
     </svg>
     <div class="loading-text">불러오는 중…</div>
   </div>
-  <iframe id="app" title="FC 더퍼스트" allow="clipboard-read; clipboard-write" src="https://script.google.com/macros/s/AKfycbyGIQwgXA1Dnz11eHOn8uYPS0RAUspGAhyhsGvNR3q-tWx4ulg0I6Uh1jVUSjvTNI4u4A/exec"></iframe>
+  <iframe id="app" title="FC 더퍼스트" allow="clipboard-read; clipboard-write" src="app.html?v=20261221"></iframe>
   <script src="push-config.js"></script>
 <script src="push.js"></script>
   <script>
-    // ★ 여기에 Apps Script 웹앱 주소(/exec로 끝나는 주소)를 넣으세요
+    // 안쪽 화면은 같은 주소의 app.html이다. EXEC_URL은 되돌리기용으로 남긴다.
+    var APP_HTML = 'app.html?v=20261221';
     var EXEC_URL = 'https://script.google.com/macros/s/AKfycbyGIQwgXA1Dnz11eHOn8uYPS0RAUspGAhyhsGvNR3q-tWx4ulg0I6Uh1jVUSjvTNI4u4A/exec';
 
     var f = document.getElementById('app');
@@ -124,7 +123,7 @@
     window.fcHideSplash = hideSplash;
     // 안쪽 화면이 준비됐다는 신호를 받으면 시작 화면을 거둠
     window.addEventListener('message', function (e) {
-      if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
+      if (e.origin !== location.origin) return;
       if (e.data && e.data.fcType === 'back-hello') hideSplash();
     });
     // 안쪽 화면 불러오기가 끝났다는 것만으로는 거두지 않음: 준비 신호를 받은 뒤에만 거둠
@@ -187,8 +186,8 @@
         });
       }
       window.addEventListener('message', function (e) {
-        // 구글 앱 화면(googleusercontent.com)에서 온 메시지만 허용
-        if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
+        // 같은 주소의 안쪽 화면에서 온 메시지만 허용
+        if (e.origin !== location.origin) return;
         var d = e.data || {};
         try {
           if (d.fcType === 'get') {
