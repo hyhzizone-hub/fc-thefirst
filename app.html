@@ -1514,7 +1514,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.03';
+    var FC_BUILD = 'rev.04';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -14665,7 +14665,7 @@
           var dt = new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
           dl = (dt.getMonth() + 1) + '/' + dt.getDate() + '(' + '일월화수목금토'.charAt(dt.getDay()) + ')';
         }
-        var kind = m.kind === '번개' ? '<span class="shrink-0 whitespace-nowrap text-[10px] font-bold px-1 py-0.5 rounded bg-amber-100 text-amber-700">번개</span>' : '<span class="shrink-0 whitespace-nowrap text-[10px] font-bold px-1 py-0.5 rounded bg-blue-50 text-blue-700">정기</span>';
+        var kind = m.kind === '번개' ? '<span class="shrink-0 whitespace-nowrap text-[10px] font-bold px-1 py-0.5 rounded bg-amber-100 text-amber-700" style="width:28px;text-align:center;box-sizing:border-box">번개</span>' : '<span class="shrink-0 whitespace-nowrap text-[10px] font-bold px-1 py-0.5 rounded bg-blue-50 text-blue-700" style="width:28px;text-align:center;box-sizing:border-box">정기</span>';
         var mid, right;
         if (m.type === '출석') {
           mid = '<span class="whitespace-nowrap text-xs text-gray-600">출석 기록</span>';
@@ -14673,20 +14673,20 @@
         } else {
           var w1 = m.score1 > m.score2, w2 = m.score2 > m.score1;
           var t1 = teamTone(m.team1), t2 = teamTone(m.team2);
-          mid = '<span class="min-w-0 text-xs inline-flex items-center gap-1 whitespace-nowrap">' +
-            '<span class="min-w-0 truncate font-bold ' + t1.text + (w1 ? '' : ' opacity-60') + '">' + esc(m.team1) + '</span>' +
-            '<span class="shrink-0 font-black tabular-nums"><span class="' + t1.text + '">' + m.score1 + '</span><span class="text-gray-300 mx-0.5">:</span><span class="' + t2.text + '">' + m.score2 + '</span></span>' +
+          mid = '<span class="min-w-0 text-xs whitespace-nowrap" style="display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);align-items:center;column-gap:4px;width:100%">' +
+            '<span class="min-w-0 truncate text-right font-bold ' + t1.text + (w1 ? '' : ' opacity-60') + '">' + esc(m.team1) + '</span>' +
+            '<span class="font-black tabular-nums" style="display:grid;grid-template-columns:14px 8px 14px;align-items:center"><span class="text-right ' + t1.text + '">' + m.score1 + '</span><span class="text-center text-gray-300">:</span><span class="' + t2.text + '">' + m.score2 + '</span></span>' +
             '<span class="min-w-0 truncate font-bold ' + t2.text + (w2 ? '' : ' opacity-60') + '">' + esc(m.team2) + '</span></span>';
           right = (m.mom && m.mom.length) ? '<span class="min-w-0 truncate whitespace-nowrap text-[11px] font-bold text-violet-700"><i class="fa-solid fa-crown text-amber-500 mr-0.5"></i>' + m.mom.map(esc).join(', ') + '</span>'
             : (finished(m) ? '' : '<span class="shrink-0 whitespace-nowrap text-[11px] font-bold text-violet-600">투표 진행 중</span>');
         }
         var cm = (m.comments || []).length;
-        return '<div role="button" tabindex="0" aria-expanded="false" aria-label="기록 펼치기" onclick="toggleRecFold(' + id + ', true)" onkeydown="if(event.target!==event.currentTarget)return;if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleRecFold(' + id + ', true);}" class="w-full overflow-hidden text-left bg-white rounded-2xl shadow-sm border border-gray-100 px-3 py-3 flex items-center gap-1.5 cursor-pointer select-none">' +
-          '<span class="shrink-0 whitespace-nowrap text-xs font-bold text-gray-500">' + dl + '</span>' + kind +
-          '<span class="min-w-0 shrink flex items-center overflow-hidden" style="max-width:42%">' + mid + '</span>' +
-          '<span class="min-w-0 flex-1 flex items-center justify-end gap-1.5 overflow-hidden">' + right +
-            (cm ? '<button type="button" aria-label="댓글 보기" onclick="event.stopPropagation();toggleRecFold(' + id + ', true, true)" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 text-[10px] text-gray-400 px-1 py-1 -my-1"><i class="fa-regular fa-comment-dots"></i>' + cm + '</button>' : '') +
-            '<button type="button" aria-label="기록 펼치기" onclick="event.stopPropagation();toggleRecFold(' + id + ', true)" class="shrink-0 px-1 py-1 -my-1 text-gray-300"><i class="fa-solid fa-chevron-down text-[10px]"></i></button></span>' +
+        return '<div role="button" tabindex="0" aria-expanded="false" aria-label="기록 펼치기" onclick="toggleRecFold(' + id + ', true)" onkeydown="if(event.target!==event.currentTarget)return;if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleRecFold(' + id + ', true);}" class="w-full overflow-hidden text-left bg-white rounded-2xl shadow-sm border border-gray-100 px-3 py-3 grid items-center cursor-pointer select-none" style="grid-template-columns:50px 28px minmax(0,96px) minmax(0,1fr) 30px 14px;column-gap:4px">' +
+          '<span class="whitespace-nowrap text-xs font-bold text-gray-500 tabular-nums">' + dl + '</span>' + kind +
+          '<span class="min-w-0 flex items-center overflow-hidden">' + mid + '</span>' +
+          '<span class="min-w-0 flex items-center overflow-hidden">' + right + '</span>' +
+            (cm ? '<button type="button" aria-label="댓글 보기" onclick="event.stopPropagation();toggleRecFold(' + id + ', true, true)" class="whitespace-nowrap inline-flex items-center justify-end gap-1 text-[10px] text-gray-400 py-1 -my-1 tabular-nums" style="width:100%"><i class="fa-regular fa-comment-dots"></i>' + cm + '</button>' : '<span></span>') +
+            '<button type="button" aria-label="기록 펼치기" onclick="event.stopPropagation();toggleRecFold(' + id + ', true)" class="py-1 -my-1 text-center text-gray-300" style="width:100%"><i class="fa-solid fa-chevron-down text-[10px]"></i></button>' +
         '</div>';
       };
     })();
