@@ -1525,7 +1525,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.16';
+    var FC_BUILD = 'rev.17';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -9016,6 +9016,7 @@
       var weekInfo = {};                        // 주 → 그 주 경기 {date, place}
       var cmSummary = {};                       // 팀별 {id, mine} 목록 (탭 뱃지용)
       var sending = false, lastSummaryAt = 0, lastCommentsAt = 0, sheetMade = false;
+      var cmPhoto = null;   // 고른 사진 {dataUrl, b64} (보내기 전 미리보기)
       var sheetOpen = false, replyTo = null, attach = 0;   // attach: 붙일 보드 번호 (0 = 안 붙임)
       var pickOpen = false;
       var muted = null;                         // 의견 알림 끔 여부 (null = 아직 모름)
@@ -9076,8 +9077,11 @@
               '<div id="cm-reply" class="hidden flex items-center gap-2 bg-gray-50 rounded-lg px-2.5 py-1.5"></div>' +
               '<div id="cm-at" class="hidden flex gap-1.5 overflow-x-auto pb-0.5"></div>' +
               '<div id="cm-bpick" class="hidden flex items-center gap-1.5"></div>' +
+              '<div id="cm-photo" class="hidden items-center gap-2"></div>' +
               '<div class="flex items-end gap-2">' +
                 '<button type="button" id="cm-attach" onclick="fmCmAttach()" class="shrink-0 h-[38px] px-2.5 rounded-lg text-xs font-bold bg-gray-100 text-gray-500"></button>' +
+                '<button type="button" id="cm-photo-btn" onclick="fmCmPhotoPick()" title="사진 올리기" class="shrink-0 h-[38px] w-[38px] rounded-lg text-sm bg-gray-100 text-gray-500"><i class="fa-regular fa-image"></i></button>' +
+                '<input type="file" id="cm-photo-file" accept="image/*" class="hidden">' +
                 '<textarea id="cm-input" rows="1" maxlength="1000" name="fm_opinion_text" autocomplete="off" autocorrect="off" spellcheck="false" ' +
                   'data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="의견 남기기 (@이름으로 부르기)" ' +
                   'class="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 resize-none max-h-28" style="min-height:38px"></textarea>' +
@@ -9094,6 +9098,12 @@
           if (wk && !wk.classList.contains('hidden') && !e.target.closest('#cm-week')) wk.classList.add('hidden');
         });
         var inp = $('cm-input');
+        var photoFile = $('cm-photo-file');
+        if (photoFile) photoFile.addEventListener('change', function () {
+          var f = photoFile.files && photoFile.files[0];
+          photoFile.value = '';
+          if (f) cmShrinkPhoto(f);
+        });
         inp.addEventListener('keydown', function (e) {
           if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); window.fmCommentSend(); }
         });
@@ -9195,7 +9205,9 @@
           var c = (cmList[team()] || []).find(function (x) { return x.id === id; });
           var sel = window.getSelection && window.getSelection();
           var selText = (sel && !sel.isCollapsed && b.contains(sel.anchorNode)) ? String(sel.toString() || '') : '';
-          cmShowMenu('bubble', b.getBoundingClientRect(), selText || (c ? c.text : b.innerText || ''));
+          var bubbleText = selText || (c ? c.text : '');
+          if (!bubbleText) return;
+          cmShowMenu('bubble', b.getBoundingClientRect(), bubbleText);
         }
         // 껍데기 화면(부모)에 복사 내용 읽기·쓰기를 부탁하는 길 (안쪽 화면에서 막힐 때)
         function cmBridge(type, text) {
@@ -9519,11 +9531,14 @@
           var p = c.reply ? byId[c.reply] : null;
           var quote = c.reply ? '<button type="button" onclick="fmCmJump(' + c.reply + ')" class="block w-full text-left text-[11px] rounded-md px-2 py-1 mb-1 ' +
               (c.mine ? 'bg-white/20 text-rose-50' : 'bg-gray-100 text-gray-500') + '"><i class="fa-solid fa-reply mr-1"></i>' +
-              (p ? '<b>' + esc(p.name) + '</b> ' + esc(shortText(p.text, 40)) : '삭제된 의견') + '</button>' : '';
+              (p ? '<b>' + esc(p.name) + '</b> ' + esc(shortText(p.text, 40) || (p.image || p.imageGone ? '사진' : '')) : '삭제된 의견') + '</button>' : '';
           var board = c.board ? '<button type="button" onclick="fmCmBoard(' + c.board + ')" class="inline-flex items-center gap-1 text-[11px] font-bold rounded-md px-2 py-0.5 mb-1 ' +
               (c.mine ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-700') + '"><i class="fa-solid fa-chess-board"></i>' + c.board + '번 보드 보기</button><br>' : '';
+          var photo = c.image
+            ? '<img src="' + esc(c.image) + '" alt="사진" loading="lazy" onclick="fmCmPhotoOpen(this.src)" class="block max-w-full w-56 rounded-xl mb-1 cursor-pointer" style="max-height:280px;object-fit:cover">'
+            : (c.imageGone ? '<span class="block text-[11px] rounded-md px-2 py-1 mb-1 ' + (c.mine ? 'bg-white/20 text-rose-50' : 'bg-gray-100 text-gray-400') + '"><i class="fa-regular fa-image mr-1"></i>사진은 월요일에 지워졌어요</span>' : '');
           var bubble = '<div id="cm-m-' + c.id + '" class="inline-block max-w-[80%] rounded-2xl px-3 py-2 text-sm break-words whitespace-pre-wrap text-left ' +
-              (c.mine ? 'bg-rose-500 text-white rounded-br-md' : 'bg-white text-gray-800 rounded-bl-md shadow-sm') + '">' + quote + board + withMentions(c.text) + '</div>';
+              (c.mine ? 'bg-rose-500 text-white rounded-br-md' : 'bg-white text-gray-800 rounded-bl-md shadow-sm') + '">' + quote + board + photo + withMentions(c.text) + '</div>';
           var acts = '<div id="cm-acts-' + c.id + '" class="flex items-center gap-2 text-[10px] text-gray-400 mt-0.5 ' + (c.mine ? 'justify-end' : '') + '">' + cmActsInner(c, past, canDel) + '</div>';
           html += '<div class="' + (cont ? 'pt-0.5' : 'pt-2') + ' ' + (c.mine ? 'text-right' : '') + '">' +
             (!c.mine && !cont ? '<p class="text-[11px] font-bold text-gray-600 mb-0.5 ml-1">' + esc(c.name) + '</p>' : '') +
@@ -9564,7 +9579,7 @@
         var c = replyTo ? (cmList[team()] || []).find(function (x) { return x.id === replyTo; }) : null;
         if (!c) { replyTo = null; el.classList.add('hidden'); return; }
         el.classList.remove('hidden');
-        el.innerHTML = '<i class="fa-solid fa-reply text-rose-500 text-xs"></i><p class="flex-1 min-w-0 truncate text-xs text-gray-600"><b>' + esc(c.name) + '</b>에게 답글 · ' + esc(shortText(c.text, 30)) + '</p>' +
+        el.innerHTML = '<i class="fa-solid fa-reply text-rose-500 text-xs"></i><p class="flex-1 min-w-0 truncate text-xs text-gray-600"><b>' + esc(c.name) + '</b>에게 답글 · ' + esc(shortText(c.text, 30) || (c.image || c.imageGone ? '사진' : '')) + '</p>' +
           '<button type="button" onclick="fmCmReply(0)" class="text-gray-400 px-1"><i class="fa-solid fa-xmark"></i></button>';
       }
       function paintAttach() {
@@ -9943,8 +9958,8 @@
               cmList[t] = res.list || [];
               cmList[t].forEach(function (x) { var pd = cmLikePend[x.id]; if (pd) cmApplyWant(x, pd.want); });
               pend.forEach(function (pc) {
-                var dup = cmList[t].filter(function (c) { return c.mine && c.text === pc.text && (c.reply || 0) === (pc.reply || 0) && (c.board || 0) === (pc.board || 0); }).length;
-                var samePend = pend.filter(function (x) { return x.text === pc.text && (x.reply || 0) === (pc.reply || 0) && (x.board || 0) === (pc.board || 0); }).indexOf(pc);
+                var dup = cmList[t].filter(function (c) { return c.mine && c.text === pc.text && !!c.image === !!pc.image && (c.reply || 0) === (pc.reply || 0) && (c.board || 0) === (pc.board || 0); }).length;
+                var samePend = pend.filter(function (x) { return x.text === pc.text && !!x.image === !!pc.image && (x.reply || 0) === (pc.reply || 0) && (x.board || 0) === (pc.board || 0); }).indexOf(pc);
                 if (samePend >= dup) cmList[t].push(pc);
               });
               cmSummary[t] = cmList[t].map(function (c) { return { id: c.id, mine: c.mine }; });
@@ -10003,22 +10018,85 @@
           })
           .addFormationComment(currentUser.token, job.t, job.text, job.opt);
       }
+      // ---- 사진 고르기·줄이기 (올리기 전에 휴대전화에서 줄여 용량을 아낌) ----
+      function paintPhoto() {
+        var el = $('cm-photo');
+        if (!el) return;
+        if (!cmPhoto) { el.className = 'hidden items-center gap-2'; el.innerHTML = ''; return; }
+        el.className = 'flex items-center gap-2';
+        el.innerHTML = '<img src="' + cmPhoto.dataUrl + '" alt="고른 사진" class="w-14 h-14 rounded-lg object-cover">' +
+          '<span class="flex-1 text-xs text-gray-500">사진을 함께 보내요. 월요일 초기화 때 지워져요.</span>' +
+          '<button type="button" onclick="fmCmPhotoClear()" class="text-gray-400 px-1" title="사진 빼기"><i class="fa-solid fa-xmark"></i></button>';
+      }
+      window.fmCmPhotoPick = function () {
+        var f = $('cm-photo-file');
+        if (f) f.click();
+      };
+      window.fmCmPhotoClear = function () { cmPhoto = null; paintPhoto(); };
+      window.fmCmPhotoOpen = function (src) {
+        var old = $('cm-photo-view');
+        if (old) old.remove();
+        var v = document.createElement('div');
+        v.id = 'cm-photo-view';
+        v.className = 'fixed inset-0 bg-black/85 z-[70] flex items-center justify-center p-4';
+        v.innerHTML = '<img src="' + esc(src) + '" alt="사진" class="max-w-full max-h-full rounded-xl">';
+        v.onclick = function () { v.remove(); };
+        document.body.appendChild(v);
+      };
+      function cmShrinkPhoto(file) {
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          URL.revokeObjectURL(url);
+          var maxSide = 1280;
+          var scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+          var w = Math.max(1, Math.round(img.naturalWidth * scale));
+          var h = Math.max(1, Math.round(img.naturalHeight * scale));
+          var cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          var cx = cv.getContext('2d');
+          cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h);
+          cx.drawImage(img, 0, 0, w, h);
+          var dataUrl = cv.toDataURL('image/jpeg', 0.78);
+          var tries = 0;
+          while (dataUrl.length > 480000 && tries < 4) {
+            tries++;
+            dataUrl = cv.toDataURL('image/jpeg', 0.78 - tries * 0.12);
+          }
+          if (dataUrl.length > 900000) {
+            showToast('사진이 너무 커요. 더 작은 사진으로 올려 주세요.', true);
+            return;
+          }
+          cmPhoto = { dataUrl: dataUrl, b64: dataUrl.split(',')[1] || '' };
+          paintPhoto();
+          var inp = $('cm-input');
+          if (inp) inp.focus();
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          showToast('사진을 읽지 못했어요. 다른 사진으로 올려 주세요.', true);
+        };
+        img.src = url;
+      }
       window.fmCommentSend = function () {
         if (!ready()) return;
         var inp = $('cm-input');
         var text = (inp.value || '').trim();
-        if (!text) return;
+        if (!text && !cmPhoto) return;
         var t = team();
         var opt = { reply: replyTo || 0, board: attach || 0 };
+        if (cmPhoto) opt.image = cmPhoto.b64;
         var now = new Date();
         var pad = function (n) { return String(n).padStart(2, '0'); };
         var temp = { id: -(Date.now() * 10 + (++cmTempSeq % 10)), name: currentUser.name, text: text,
           at: now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()),
-          mine: true, likes: 0, liked: false, likers: [], reply: opt.reply, board: opt.board, unread: 0, pending: true };
+          mine: true, likes: 0, liked: false, likers: [], reply: opt.reply, board: opt.board, unread: 0, pending: true,
+          image: cmPhoto ? cmPhoto.dataUrl : '' };
         if (!cmList[t]) cmList[t] = [];
         cmList[t].push(temp);
         inp.value = ''; inp.style.height = '';
         replyTo = null; attach = 0; pickOpen = false;
+        cmPhoto = null; paintPhoto();
         $('cm-at').classList.add('hidden');
         paintSheet(true);
         cmSendQueue.push({ t: t, text: text, opt: opt, tempId: temp.id });
