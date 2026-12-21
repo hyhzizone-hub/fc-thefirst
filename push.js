@@ -151,6 +151,7 @@
   var appWin = null;
   function originOk(e) { return e.origin === location.origin; }
   var pending = null;
+  var queuedBacks = 0;   // 처리 중에 눌린 뒤로 가기 수
   var inited = false;
   var depth = 0;
   var stale = false;        // 지금 막이가 사용자 동작 없이 만들어졌는지
@@ -240,13 +241,13 @@
     }
     else if (d.fcType === 'back-result' && pending) pending(!!d.handled);
     else if (d.fcType === 'tap' && inited && !exiting) {
-      // 화면을 누를 때마다 사용자 동작으로 막이를 쌓아 둠.
-      // 뒤로 가기 처리 뒤에 다시 까는 막이는 사용자 동작 없이 만들어져서
-      // 크롬이 다음 뒤로 가기에서 건너뛰는데, 아래에 눌러서 만든 막이가
-      // 여러 칸 있으면 그 칸에 닿아 뒤로 가기를 앱 안에서 계속 처리할 수 있음.
-      // (더보기→관리→접속현황에서 뒤로 가기를 계속 누르면 더보기에서 종료되던 문제)
-      if (activeNow()) { while (pushGuard(12)) {} stale = false; }
-      else if (pushGuard(12)) stale = false;
+      // 화면을 누를 때 막이를 넉넉히 미리 쌓아 둠. 안쪽 화면을 누른 동작도
+      // 이 페이지의 사용자 동작이라, 이때 만든 칸은 뒤로 가기에서 건너뛰지 않음.
+      // 뒤로 가기를 처리한 뒤에 새 막이를 만들면 사용자 동작 없이 만든 칸이 돼서
+      // 같은 화면의 기록 칸 전체가 건너뛰기 대상이 되고, 더보기에서 종료될 수 있음.
+      // 그래서 뒤로 가기는 미리 쌓은 칸을 하나씩 쓰기만 하고 새 칸을 만들지 않음.
+      while (pushGuard(40)) {}
+      stale = false;
     }
   });
 
@@ -292,7 +293,7 @@
     try {
       if (fr) {
         // 같은 주소를 다시 넣으면 오래 멈춘 화면이 그대로 남을 수 있어, 표시값을 붙여 확실히 새로 불러옴
-        var appHtml = window.APP_HTML || 'app.html?v=202612217';
+        var appHtml = window.APP_HTML || 'app.html?v=2026122119';
         fr.src = appHtml + (appHtml.indexOf('?') >= 0 ? '&' : '?') + 'fcResume=' + now;
       } else location.reload();
     } catch (e) { try { location.reload(); } catch (x) {} }
@@ -403,16 +404,21 @@
 
   // 뒤로 가기 한 번을 앱 안에서 처리: 팝업 닫기 → 메인 화면 → 종료 안내 순
   function processBack() {
-    if (pending) { if (inited) pushGuard(); return; }
+    if (pending) { queuedBacks++; return; }
     var done = false;
     function finish(handled, noResponse) {
       if (done) return;
       done = true; pending = null; clearTimeout(timer);
-      if (noResponse) { reloadApp(); return; }
-      if (handled) { pushGuard(); return; }   // 막이를 다시 깔아 다음 뒤로 가기도 앱 안에서 처리되게 함
+      if (noResponse) { queuedBacks = 0; reloadApp(); return; }
+      if (handled) {
+        // 새 막이를 만들지 않음: 미리 쌓은 칸을 다음 뒤로 가기가 그대로 씀
+        if (queuedBacks > 0) { queuedBacks--; processBack(); }
+        return;
+      }
       // 첫 화면: 2초 안에 한 번 더 누르면 종료, 아니면 안내만
       var now = Date.now();
       if (now - lastExitTap < 2000) {
+        queuedBacks = 0;
         exiting = standalone();   // 설치한 앱에서만 빈 칸들을 건너뛰어 나감
         exitSteps = 0;
         history.go(-(depth + 1));
@@ -420,8 +426,9 @@
         return;
       }
       lastExitTap = now;
-      pushGuard();   // 안내 뒤에도 막이를 다시 깔아, 다음 뒤로 가기도 앱 안에서 받아 종료 여부를 가림
+      // 안내 뒤에도 새 막이를 만들지 않음: 다음 뒤로 가기가 미리 쌓은 칸을 씀
       exitToast();
+      if (queuedBacks > 0) { queuedBacks--; processBack(); }
     }
     var timer = setTimeout(function () { finish(false, true); }, 800);
     pending = function (handled) { finish(handled, false); };
@@ -464,10 +471,9 @@
   // 종료하려다 되돌아온 경우(뒤로 가기 보관본에서 복원) 상태 초기화
   window.addEventListener('pageshow', function (e) {
     if (!e.persisted) return;
-    exiting = false; expectForward = false; pending = null; lastExitTap = 0;
+    exiting = false; expectForward = false; pending = null; queuedBacks = 0; lastExitTap = 0;
     var s = stateDepth();
     if (s >= 0) depth = s;
-    if (inited) pushGuard();
     resumePending = true;
     checkResume(true);
   });
