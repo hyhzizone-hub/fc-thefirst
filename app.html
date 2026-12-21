@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover, interactive-widget=resizes-content">
   <script>
   (function () {
     if (window.google && window.google.script && window.google.script.run) return;
@@ -146,6 +146,16 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
   <style>
+    /* 아이폰에서 화면이 살짝 확대돼 열리거나 입력칸을 누를 때 확대되지 않게 함.
+       글자 자동 확대를 끄고, 아이폰에서만 입력 글자를 16px로 맞춰 자동 확대를 막음.
+       두 손가락 확대는 그대로 가능함. */
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    @supports (-webkit-touch-callout: none) {
+      input:not([type="checkbox"]):not([type="radio"]):not(.text-xl),
+      textarea:not(.text-xl), select {
+        font-size: 16px !important;
+      }
+    }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     /* 단어를 눌렀을 때 휴대전화 검색·선택 메뉴가 뜨지 않게 일반 글자는 선택을 막음 */
     button, label, a, img { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -1514,7 +1524,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.10';
+    var FC_BUILD = 'rev.11';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
