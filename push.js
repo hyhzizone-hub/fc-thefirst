@@ -292,7 +292,7 @@
     try {
       if (fr) {
         // 같은 주소를 다시 넣으면 오래 멈춘 화면이 그대로 남을 수 있어, 표시값을 붙여 확실히 새로 불러옴
-        var appHtml = window.APP_HTML || 'app.html?v=202612212';
+        var appHtml = window.APP_HTML || 'app.html?v=202612217';
         fr.src = appHtml + (appHtml.indexOf('?') >= 0 ? '&' : '?') + 'fcResume=' + now;
       } else location.reload();
     } catch (e) { try { location.reload(); } catch (x) {} }

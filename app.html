@@ -1514,7 +1514,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.06';
+    var FC_BUILD = 'rev.07';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -9922,11 +9922,11 @@
         updateBadges();
         if (inFormation()) paintFormationChatBtn();
       };
-      function loadSummary() {
+      function loadSummary(force) {
         if (!ready()) return;
         if (document.visibilityState === 'hidden') return;
-        if (window.__fcExtrasPending) { setTimeout(loadSummary, 800); return; }
-        if (lastSummaryAt && Date.now() - lastSummaryAt < 20000) return;   // 겹친 확인 요청 방지
+        if (window.__fcExtrasPending) { setTimeout(function () { loadSummary(force); }, 800); return; }
+        if (!force && lastSummaryAt && Date.now() - lastSummaryAt < 20000) return;   // 겹친 확인 요청 방지
         lastSummaryAt = Date.now();
         google.script.run
           .withSuccessHandler(function (res) { window.fcSetCommentSummary(res); })
@@ -10008,9 +10008,17 @@
         } catch (e) {}
         return r;
       };
-      // 대화창을 열어 두면 8초마다(입력 중에는 최대 30초까지 쉬고), 전술 화면이면 30초마다,
-      // 그 외 화면에서는 2분마다 새 의견 확인. 화면이 가려지면 쉬어 서버 부담을 줄인다.
+      // 실시간 신호를 받는 동안은 주기 확인을 쉰다. 연결이 끊기면
+      // 대화창 8초·전술 화면 30초·그 외 2분 확인으로 그대로 돌아간다.
+      window.fcChatRealtimeRefresh = function (changedTeam) {
+        if (!ready() || document.visibilityState === 'hidden') return;
+        var t = team();
+        if (sheetOpen && !isPast(t) && (!changedTeam || changedTeam === t)) { loadComments(); return; }
+        if (inFormation() && !sheetOpen && (!changedTeam || changedTeam === t)) { loadComments(); return; }
+        loadSummary(true);
+      };
       setInterval(function () {
+        if (window.fcRealtimeOn) return;
         if (!ready() || document.visibilityState === 'hidden') return;
         if (!sheetOpen || isPast(team())) return;
         var inp = $('cm-input');
@@ -10019,6 +10027,7 @@
         loadComments();
       }, 8000);
       setInterval(function () {
+        if (window.fcRealtimeOn) return;
         if (!ready() || document.visibilityState === 'hidden' || sheetOpen) return;
         if (inFormation()) loadComments();
         else if (Date.now() - lastSummaryAt >= 120000) loadSummary();
@@ -18195,6 +18204,7 @@
       var attOpen = false;        // 간이 목록 전체 펼침 여부
       var attTeam = '전체';       // 간이 목록 팀 보기: '전체' | '1' | '2'
       var attRefreshing = false;  // 참석 현황만 새로고침 중 여부
+      var attRefreshQueued = false;  // 새로고침 중에 또 바뀐 경우 한 번 더
       var folded = false;         // 이번 경기 카드 접힘 여부 (기기에 기억)
       try { folded = localStorage.getItem('fc_match_card_folded') === '1'; } catch (e) {}
 
@@ -18566,21 +18576,27 @@
         if (!hidden) more.classList.add('fc-mc-chip-hidden');
       }
       // 참석 현황만 빠르게 새로고침 (전체 화면을 다시 불러오지 않음)
-      function refreshAttendance() {
-        if (attRefreshing || !currentUser || !currentUser.token) return;
+      function refreshAttendance(quiet) {
+        if (!currentUser || !currentUser.token) return;
+        if (attRefreshing) { if (quiet) attRefreshQueued = true; return; }
         if (compSaving) {
+          if (quiet) { setTimeout(function () { refreshAttendance(true); }, 1500); return; }
           if (typeof showToast === 'function') showToast('동반 인원 저장이 끝난 뒤 눌러 주세요.', true);
           return;
         }
         attRefreshing = true;
         var attendanceSeqAtStart = (typeof attendanceSaveSeq !== 'undefined') ? attendanceSaveSeq : 0;
         var startedAt = Date.now();
-        try { paint(); } catch (e) {}
+        if (!quiet) { try { paint(); } catch (e) {} }
         function done() {
-          var wait = Math.max(0, 450 - (Date.now() - startedAt));
+          var wait = quiet ? 0 : Math.max(0, 450 - (Date.now() - startedAt));
           setTimeout(function () {
             attRefreshing = false;
-            try { paint(); } catch (e) {}
+            if (!quiet) { try { paint(); } catch (e) {} }
+            if (attRefreshQueued) {
+              attRefreshQueued = false;
+              refreshAttendance(true);
+            }
           }, wait);
         }
         google.script.run
@@ -18630,17 +18646,18 @@
               if (typeof renderPlayers === 'function') renderPlayers();
               if (typeof saveFastCache === 'function') saveFastCache();
             } catch (e) {
-              if (typeof showToast === 'function') showToast('참석 현황을 불러오지 못했어요.', true);
+              if (!quiet && typeof showToast === 'function') showToast('참석 현황을 불러오지 못했어요.', true);
             } finally {
               done();
             }
           })
           .withFailureHandler(function () {
-            if (typeof showToast === 'function') showToast('참석 현황을 불러오지 못했어요.', true);
+            if (!quiet && typeof showToast === 'function') showToast('참석 현황을 불러오지 못했어요.', true);
             done();
           })
           .getAttendanceStatus(currentUser.token);
       }
+      window.fcAttendanceRealtimeRefresh = function () { refreshAttendance(true); };
       function paint() {
         var card = ensure();
         if (!card) return;
@@ -21692,6 +21709,196 @@
         };
       }
       paintTile();
+    })();
+</script>
+
+<script>
+    /* ===== 실시간 반영 (참석 여부·전술 대화) =====
+       서버 표가 바뀌면 이름·내용·점수 없는 신호만 받아, 자료는 기존
+       로그인 확인 길로 다시 읽는다. 연결이 끊기면 기존 주기 새로고침으로
+       돌아가고, 다시 붙으면 한 번 맞춰 읽는다. */
+    (function () {
+      var ws = null, cfg = null, cfgAt = 0, joined = false;
+      var retryMs = 1000, retryTimer = null, hbTimer = null, refSeq = 0;
+      var whoKey = '';
+      var timers = {}, lastRun = {};
+      window.fcRealtimeOn = false;
+
+      function loggedIn() {
+        return typeof currentUser !== 'undefined' && currentUser && currentUser.token;
+      }
+      function myKey() {
+        return loggedIn() ? String(currentUser.memberId || currentUser.name || '') : '';
+      }
+      function runSoon(kind, fn) {
+        // 신호가 몰려도 한 번으로 모으고, 너무 잦은 다시 읽기는 막는다.
+        if (timers[kind]) return;
+        var wait = Math.max(350, 1500 - (Date.now() - (lastRun[kind] || 0)));
+        timers[kind] = setTimeout(function () {
+          timers[kind] = null;
+          if (!loggedIn() || document.visibilityState === 'hidden') return;
+          lastRun[kind] = Date.now();
+          try { fn(); } catch (e) {}
+        }, wait);
+      }
+      function onSignal(p) {
+        if (!p || !loggedIn()) return;
+        if (p.kind === 'attendance') {
+          runSoon('attendance', function () {
+            if (window.fcAttendanceRealtimeRefresh) window.fcAttendanceRealtimeRefresh();
+          });
+        } else if (p.kind === 'chat') {
+          var team = String(p.team || '');
+          runSoon('chat:' + team, function () {
+            if (window.fcChatRealtimeRefresh) window.fcChatRealtimeRefresh(team);
+          });
+        }
+      }
+      function setOn(on) {
+        joined = !!on;
+        window.fcRealtimeOn = !!on;
+      }
+      function closeWs() {
+        setOn(false);
+        if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
+        if (ws) {
+          var old = ws; ws = null;
+          old.onopen = old.onmessage = old.onclose = old.onerror = null;
+          try { old.close(); } catch (e) {}
+        }
+      }
+      function scheduleRetry() {
+        if (retryTimer || !loggedIn()) return;
+        var wait = retryMs + Math.floor(Math.random() * 500);
+        retryMs = Math.min(30000, retryMs * 2);
+        retryTimer = setTimeout(function () { retryTimer = null; connect(); }, wait);
+      }
+      function fetchCfg() {
+        if (cfg && Date.now() - cfgAt < 3600000) return Promise.resolve(cfg);
+        return ensureHomeTicket(false).then(function (ticket) {
+          return fetch(HOME_DIRECT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ op: 'realtimeConfig', ticket: ticket })
+          });
+        }).then(function (r) {
+          return r.json().catch(function () { return null; })
+            .then(function (d) { return { ok: r.ok, d: d }; });
+        }).then(function (out) {
+          if (!out.ok || !out.d || !out.d.url || !out.d.key || !out.d.topic) {
+            throw new Error('realtime config');
+          }
+          cfg = out.d; cfgAt = Date.now();
+          return cfg;
+        });
+      }
+      function connect() {
+        if (!loggedIn() || document.visibilityState === 'hidden') return;
+        if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+        if (!window.WebSocket || !window.fetch) return;
+        var keyAtStart = myKey();
+        fetchCfg().then(function (c) {
+          if (!loggedIn() || myKey() !== keyAtStart) return;
+          if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+          var base = String(c.url).replace(/^http/, 'ws').replace(/\/$/, '');
+          var sock = new WebSocket(base + '/realtime/v1/websocket?apikey=' +
+            encodeURIComponent(c.key) + '&vsn=1.0.0');
+          ws = sock;
+          var joinRef = String(++refSeq);
+          sock.onopen = function () {
+            if (ws !== sock) return;
+            sock.send(JSON.stringify({
+              topic: 'realtime:' + c.topic, event: 'phx_join', ref: joinRef,
+              payload: { config: {
+                broadcast: { ack: false, self: false },
+                presence: { key: '' }, postgres_changes: [], private: false
+              } }
+            }));
+            hbTimer = setInterval(function () {
+              if (ws === sock && sock.readyState === 1) {
+                try {
+                  sock.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat',
+                    payload: {}, ref: 'hb' + (++refSeq) }));
+                } catch (e) {}
+              }
+            }, 25000);
+          };
+          sock.onmessage = function (ev) {
+            if (ws !== sock) return;
+            var m = null;
+            try { m = JSON.parse(ev.data); } catch (e) { return; }
+            if (!m) return;
+            if (m.event === 'phx_reply' && String(m.ref) === joinRef) {
+              if (m.payload && m.payload.status === 'ok') {
+                var wasOn = joined;
+                setOn(true);
+                retryMs = 1000;
+                // 끊긴 사이 놓친 변경을 한 번 맞춰 읽는다.
+                if (!wasOn) { onSignal({ kind: 'attendance' }); onSignal({ kind: 'chat', team: '' }); }
+              } else {
+                closeWs(); scheduleRetry();
+              }
+              return;
+            }
+            if (m.event === 'broadcast' && m.payload && m.payload.event === 'changed') {
+              onSignal(m.payload.payload || {});
+            }
+          };
+          sock.onclose = function () {
+            if (ws !== sock) return;
+            ws = null; setOn(false);
+            if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
+            scheduleRetry();
+          };
+          sock.onerror = function () {
+            try { sock.close(); } catch (e) {}
+          };
+        }).catch(function () {
+          cfg = null; cfgAt = 0;
+          scheduleRetry();
+        });
+      }
+      function stopAll() {
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+        closeWs();
+        cfg = null; cfgAt = 0; retryMs = 1000;
+      }
+      // 로그인·로그아웃·회원 바뀜을 지켜본다.
+      setInterval(function () {
+        var k = myKey();
+        if (k !== whoKey) {
+          whoKey = k;
+          stopAll();
+          if (k) connect();
+          return;
+        }
+        if (k && !ws && !retryTimer) connect();
+      }, 2000);
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') {
+          // 가려진 동안은 연결을 놓아 동시 연결 수를 아낀다.
+          if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+          closeWs();
+        } else if (loggedIn()) {
+          retryMs = 1000;
+          connect();
+        }
+      });
+      window.addEventListener('online', function () {
+        retryMs = 1000;
+        if (!ws) connect();
+      });
+      // 연결이 없을 때만 기존 방식대로 주기적으로 맞춘다.
+      // 전술 대화는 기존 8초·30초 확인이 그대로 맡는다.
+      setInterval(function () {
+        if (window.fcRealtimeOn || !loggedIn()) return;
+        if (document.visibilityState === 'hidden') return;
+        runSoon('attendance', function () {
+          if (window.fcAttendanceRealtimeRefresh) window.fcAttendanceRealtimeRefresh();
+        });
+      }, 30000);
+      whoKey = myKey();
+      if (whoKey) setTimeout(connect, 1200);
     })();
 </script>
 <script>
