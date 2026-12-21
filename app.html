@@ -926,9 +926,10 @@
         <button id="sub-team" onclick="setStatsSub('team')" class="py-2 rounded-lg transition">전적</button>
       </div>
       <!-- [순위]를 골랐을 때만: 순위 종류 -->
-      <div id="rank-chips" class="hidden grid grid-cols-3 gap-1.5 text-xs font-bold -mt-2">
+      <div id="rank-chips" class="hidden grid grid-cols-4 gap-1.5 text-xs font-bold -mt-2">
         <button id="sub-goal" onclick="setStatsSub('goal')" class="py-1.5 rounded-full transition whitespace-nowrap">득점</button>
         <button id="sub-assist" onclick="setStatsSub('assist')" class="py-1.5 rounded-full transition whitespace-nowrap">도움</button>
+        <button id="sub-attack" onclick="setStatsSub('attack')" class="py-1.5 rounded-full transition whitespace-nowrap">공격P</button>
         <button id="sub-mom" onclick="setStatsSub('mom')" class="py-1.5 rounded-full transition whitespace-nowrap">M.O.M</button>
         <button id="sub-defender" onclick="setStatsSub('defender')" class="py-1.5 rounded-full transition whitespace-nowrap">수비수</button>
         <button id="sub-keeper" onclick="setStatsSub('keeper')" class="py-1.5 rounded-full transition whitespace-nowrap">골키퍼</button>
@@ -1525,7 +1526,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.21';
+    var FC_BUILD = 'rev.22';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -4870,7 +4871,7 @@
     /* ====================================================
        통계 (결산 / 출석 / 순위 / 전적)
        ==================================================== */
-    const RANK_SUBS = ['goal', 'assist', 'mom', 'defender', 'keeper', 'devotion'];
+    const RANK_SUBS = ['goal', 'assist', 'attack', 'mom', 'defender', 'keeper', 'devotion'];
     let lastRankSub = 'goal';   // [순위]를 누르면 마지막에 본 순위로
     function updateSubStyles() {
       const inRank = RANK_SUBS.includes(statsSub);
@@ -4905,7 +4906,7 @@
         if (!seasonResults) loadSeasonResults();
         return;
       }
-      if (recordStats && String(recordStats.year) === String(selectedYear)) {
+      if (recordStats && String(recordStats.year) === String(selectedYear) && !(sub === 'attack' && !recordStats.appearances)) {
         if (sub === 'summary') renderSummary();
         else renderRecordStats();
       } else {
@@ -4924,7 +4925,7 @@
     function loadRecordStats() {
       if (recordStatsInFlight) return;
       recordStatsInFlight = true;
-      if (['goal', 'assist', 'mom', 'defender', 'keeper', 'devotion'].includes(statsSub)) {
+      if (RANK_SUBS.includes(statsSub)) {
         document.getElementById('rs-list').innerHTML = '<p class="text-xs text-gray-400 py-4 text-center">불러오는 중...</p>';
       }
       google.script.run
@@ -4933,7 +4934,7 @@
           fcBootEnd('stats');
           recordStats = res;
           if (statsSub === 'summary') renderSummary();
-          else if (['goal', 'assist', 'mom', 'defender', 'keeper', 'devotion'].includes(statsSub)) renderRecordStats();
+          else if (RANK_SUBS.includes(statsSub)) renderRecordStats();
         })
         .withFailureHandler(function() {
           recordStatsInFlight = false;
@@ -5129,13 +5130,14 @@
       document.getElementById('basis-total').className = 'py-2 rounded-lg transition ' +
         (total ? 'bg-white text-blue-900 shadow-sm' : 'text-gray-500 hover:text-gray-700');
 
-      const titles = { goal: '득점 순위', assist: '도움 순위', mom: 'M.O.M 순위', defender: '오늘의 수비수 선정 순위', keeper: '골키퍼 클린시트 쿼터 순위', devotion: '헌신 순위 (GK·심판 1점 + 카풀 운전 0.5점)' };
+      const titles = { goal: '득점 순위', assist: '도움 순위', attack: '경기당 공격포인트 순위', mom: 'M.O.M 순위', defender: '오늘의 수비수 선정 순위', keeper: '골키퍼 클린시트 쿼터 순위', devotion: '헌신 순위 (GK·심판 1점 + 카풀 운전 0.5점)' };
       const scope = total ? '통산' : `${selectedYear} 시즌`;
       document.getElementById('rs-title').textContent = `${scope} · ${titles[statsSub] || ''}`;
 
       // 공통 형태: { name, value(현재 기준), other(반대 기준), label, sub }
       let items = [];
       let summary = '';
+      let note = '';
       const sum = arr => arr.reduce((a, c) => a + c, 0);
       const matchNum = total ? recordStats.matchTotal : recordStats.matchCount;
 
@@ -5169,6 +5171,26 @@
           sub: total ? `${selectedYear} 시즌 ${x.year}회` : `통산 ${x.total}회`
         }));
         summary = `${matchNum}경기 · 총 ${sum(items.map(i => i.value))}회 선정`;
+      } else if (statsSub === 'attack') {
+        // 경기당 공격포인트: 전체 경기의 50% 이상 출전한 회원만 (홀수면 올림)
+        const need = Math.ceil(matchNum / 2);
+        const pts = {};
+        [recordStats.goals, recordStats.assists].forEach(list => (list || []).forEach(x => {
+          pts[x.memberId] = (pts[x.memberId] || 0) + (total ? x.total : x.year);
+        }));
+        items = (recordStats.appearances || []).map(x => {
+          const played = total ? x.total : x.year;
+          const p = pts[x.memberId] || 0;
+          const val = played ? Math.round((p / played) * 10000) / 10000 : 0;
+          return {
+            name: x.label || x.name, memberId: x.memberId,
+            value: val, other: p, played,
+            label: val.toFixed(2),
+            sub: `${p}P · ${played}경기`
+          };
+        }).filter(i => matchNum > 0 && i.played >= need);
+        summary = `${matchNum}경기 · ${need}경기 이상 출전`;
+        note = `<p class="text-[11px] text-gray-400 pt-3">전체 경기의 50% 이상 출전한 회원만 표시해요. (${matchNum}경기 중 ${need}경기 이상)</p>`;
       } else {
         items = recordStats.devotion.map(x => ({
           name: x.label || x.name, memberId: x.memberId,
@@ -5191,7 +5213,7 @@
 
       const box = document.getElementById('rs-list');
       if (items.length === 0) {
-        box.innerHTML = '<p class="text-sm text-gray-400 py-6 text-center">아직 기록이 없어요.</p>';
+        box.innerHTML = '<p class="text-sm text-gray-400 py-6 text-center">아직 기록이 없어요.</p>' + note;
         return;
       }
 
@@ -5223,7 +5245,7 @@
               ${x.sub ? `<span class="block text-[11px] text-gray-400">${esc(x.sub)}</span>` : ''}
             </div>
           </div>`;
-      }).join('');
+      }).join('') + note;
     }
 
     /* ----- 시즌 전적 (경기 기록의 팀 이름 / 점수로 계산) ----- */
@@ -10950,9 +10972,10 @@
     }
     return m.goals || [];
   }
-  function rankIn(list, key) {
+  function rankIn(list, key, poolIds) {
     if (!list) return null;
     var members = (players || []).filter(function (p) { return !p.isGuest && !p.isCompanion; });
+    if (poolIds) members = members.filter(function (p) { return poolIds.indexOf(Number(p.memberId)) >= 0; });
     if (!members.length) return null;
     var byId = {}, byName = {};
     list.forEach(function (x) {
@@ -11106,9 +11129,19 @@
         return { memberId: Number(id), year: fn ? fn(id) : map[id] };
       });
     }
-    var perItems = byList(pointBy, function (id) {
-      return playedBy[id] ? pointBy[id] / playedBy[id] : 0;
+    // 경기당 공격P 순위는 전체 경기의 50% 이상 출전한 회원끼리만 (홀수면 올림)
+    var perNeed = Math.ceil(sm.length / 2);
+    var perVals = (players || []).filter(function (p) {
+      return !p.isGuest && !p.isCompanion && Number(p.memberId) &&
+        sm.length > 0 && (playedBy[p.memberId] || 0) >= perNeed;
+    }).map(function (p) {
+      var id = Number(p.memberId);
+      return { memberId: id, year: playedBy[id] ? Math.round((pointBy[id] || 0) / playedBy[id] * 10000) / 10000 : 0 };
     });
+    var myPlayed = myId ? (playedBy[myId] || 0) : mine.length;
+    var perRank = (sm.length > 0 && myPlayed >= perNeed)
+      ? rankIn(perVals, 'year', perVals.map(function (x) { return x.memberId; }))
+      : { below: true };
 
     var rs = ready ? {
       goal: find(recordStats.goals), assist: find(recordStats.assists),
@@ -11129,7 +11162,7 @@
       defRank: ready ? rankIn(recordStats.defender, 'year') : null,
       gkaRank: ready ? rankIn(recordStats.keeper, 'year') : null,
       devRank: ready ? rankIn(recordStats.devotion, 'year') : null,
-      perRank: rankIn(perItems, 'year'),
+      perRank: perRank,
       multiRank: rankIn(byList(multiBy), 'year'),
       hatRank: rankIn(byList(hatBy), 'year'),
       streakRank: rankIn(byList(bestBy), 'year'),
@@ -11174,10 +11207,12 @@
   /* ---------- 화면 ---------- */
   function rankTxt(r) {
     if (!r) return '순위 집계 중…';
+    if (r.below) return '기준 미달';
     return (r.tied > 1 ? '공동 ' : '') + r.rank + '위';
   }
   function rankShort(r) {
     if (!r) return '집계 중';
+    if (r.below) return '기준 미달';
     return (r.tied > 1 ? '공동 ' : '') + r.rank + '위';
   }
 
@@ -19903,7 +19938,7 @@
         'html body header button{min-width:40px;min-height:40px;font-size:14px!important;}',
         'html body #theme-btn,html body #chat-btn,html body #tab-admin{width:40px!important;height:40px!important;}',
         'html body #auth-btn{min-height:40px;padding-left:12px;padding-right:12px;}',
-        /* 통계 순위 선택은 두 줄로 (여섯 개를 세 개씩) */
+        /* 통계 순위 선택은 두 줄로 (일곱 개를 네 개씩) */
         '#rank-chips button{min-height:36px;font-size:13px;}'
       ].join('\n');
       var st = document.createElement('style');
