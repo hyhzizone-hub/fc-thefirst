@@ -1525,7 +1525,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.20';
+    var FC_BUILD = 'rev.21';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -11174,7 +11174,7 @@
   /* ---------- 화면 ---------- */
   function rankTxt(r) {
     if (!r) return '순위 집계 중…';
-    return '전체 ' + (r.tied > 1 ? '공동 ' : '') + r.rank + '위 / ' + r.of + '명';
+    return (r.tied > 1 ? '공동 ' : '') + r.rank + '위';
   }
   function rankShort(r) {
     if (!r) return '집계 중';
