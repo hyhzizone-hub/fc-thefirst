@@ -1528,7 +1528,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.12';
+    var FC_BUILD = 'rev.13';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -5128,6 +5128,10 @@
       const topAttend = topOf(members.map(p => ({ name: p.name, label: nameLabelOf(p), memberId: p.memberId, value: p.playedCount })));
       const topGoal = ready ? topOf(recordStats.goals.map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
       const topAssist = ready ? topOf(recordStats.assists.map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
+      const topMom = ready ? topOf((recordStats.mom || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
+      const topDefender = ready ? topOf((recordStats.defender || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
+      const topKeeper = ready ? topOf((recordStats.keeper || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
+      const topDevotion = ready ? topOf((recordStats.devotion || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
       const row = (label, value) => `
         <div class="flex items-center justify-between gap-3 py-2">
           <span class="text-sm text-gray-500 shrink-0">${label}</span>
@@ -5173,6 +5177,10 @@
             ${row('최다 출석', topText(topAttend, '회', false))}
             ${row('최다 득점', topText(topGoal, '골', true))}
             ${row('최다 도움', topText(topAssist, '도움', true))}
+            ${row('최다 M.O.M', topText(topMom, '회', true))}
+            ${row('최다 수비수', topText(topDefender, '회', true))}
+            ${row('최다 골키퍼', topText(topKeeper, '쿼터', true))}
+            ${row('최다 헌신', topText(topDevotion, '점', true))}
           </div>
           <p class="text-[11px] text-gray-400 mt-2">출석은 실제 경기 기록으로 세고, 게스트는 계산에서 빼요.</p>
         </div>
