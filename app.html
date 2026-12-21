@@ -1525,7 +1525,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.19';
+    var FC_BUILD = 'rev.20';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -10952,12 +10952,26 @@
   }
   function rankIn(list, key) {
     if (!list) return null;
-    var items = list.filter(function (x) { return (x[key] || 0) > 0; })
-      .sort(function (a, b) { return (b[key] || 0) - (a[key] || 0); });
-    var mine = items.filter(function (x) { return isMe(x.memberId, x.name); })[0];
-    if (!mine) return null;
-    var rank = 1 + items.filter(function (x) { return x[key] > mine[key]; }).length;
-    return { rank: rank, of: items.length };
+    var members = (players || []).filter(function (p) { return !p.isGuest && !p.isCompanion; });
+    if (!members.length) return null;
+    var byId = {}, byName = {};
+    list.forEach(function (x) {
+      var v = Number(x[key]) || 0;
+      if (Number(x.memberId)) byId[Number(x.memberId)] = v;
+      else if (x.name) byName[x.name] = v;
+    });
+    var values = members.map(function (p) {
+      if (Number(p.memberId) && byId[Number(p.memberId)] != null) return byId[Number(p.memberId)];
+      if (!Number(p.memberId) && byName[p.name] != null) return byName[p.name];
+      return 0;
+    });
+    var mineIdx = -1;
+    members.forEach(function (p, i) { if (mineIdx < 0 && isMe(p.memberId, p.name)) mineIdx = i; });
+    if (mineIdx < 0) return null;
+    var mine = values[mineIdx];
+    var rank = 1 + values.filter(function (v) { return v > mine; }).length;
+    var tied = values.filter(function (v) { return v === mine; }).length;
+    return { rank: rank, of: members.length, tied: tied };
   }
 
   var lastShare = '';
@@ -11056,13 +11070,46 @@
 
     var me = (players || []).filter(function (p) { return !p.isGuest && isMe(p.memberId, p.name); })[0] ||
       { playedCount: 0, rate: 0, totalGames: 0 };
-    var attItems = (players || []).filter(function (p) { return !p.isGuest; })
+    var attItems = (players || []).filter(function (p) { return !p.isGuest && !p.isCompanion; })
       .map(function (p) { return { name: p.name, memberId: p.memberId, year: p.playedCount || 0 }; });
     var attRank = rankIn(attItems, 'year');
 
     function find(list) {
       return (list || []).filter(function (x) { return isMe(x.memberId, x.name); })[0] || {};
     }
+    // 하이라이트 순위: 시즌 경기 기록에서 회원번호 기준으로 셈 (게스트는 번호가 없어 빠짐)
+    var playedBy = {}, pointBy = {}, multiBy = {}, hatBy = {}, curBy = {}, bestBy = {};
+    sm.forEach(function (m) {
+      var inIds = {};
+      (m.participantIds || []).forEach(function (id) { if (Number(id)) inIds[Number(id)] = 1; });
+      Object.keys(inIds).forEach(function (id) {
+        playedBy[id] = (playedBy[id] || 0) + 1;
+        curBy[id] = (curBy[id] || 0) + 1;
+        if (curBy[id] > (bestBy[id] || 0)) bestBy[id] = curBy[id];
+      });
+      Object.keys(curBy).forEach(function (id) { if (!inIds[id]) curBy[id] = 0; });
+      var goalCnt = {};
+      goalsOf(m).forEach(function (x) {
+        if (Number(x.scorerId) && x.scorer !== '게스트' && x.scorer !== '자책골') {
+          goalCnt[x.scorerId] = (goalCnt[x.scorerId] || 0) + 1;
+          pointBy[x.scorerId] = (pointBy[x.scorerId] || 0) + 1;
+        }
+        if (Number(x.assisterId)) pointBy[x.assisterId] = (pointBy[x.assisterId] || 0) + 1;
+      });
+      Object.keys(goalCnt).forEach(function (id) {
+        if (goalCnt[id] >= 2) multiBy[id] = (multiBy[id] || 0) + 1;
+        if (goalCnt[id] >= 3) hatBy[id] = (hatBy[id] || 0) + 1;
+      });
+    });
+    function byList(map, fn) {
+      return Object.keys(map).map(function (id) {
+        return { memberId: Number(id), year: fn ? fn(id) : map[id] };
+      });
+    }
+    var perItems = byList(pointBy, function (id) {
+      return playedBy[id] ? pointBy[id] / playedBy[id] : 0;
+    });
+
     var rs = ready ? {
       goal: find(recordStats.goals), assist: find(recordStats.assists),
       mom: find(recordStats.mom), dev: find(recordStats.devotion),
@@ -11081,6 +11128,11 @@
       momRank: ready ? rankIn(recordStats.mom, 'year') : null,
       defRank: ready ? rankIn(recordStats.defender, 'year') : null,
       gkaRank: ready ? rankIn(recordStats.keeper, 'year') : null,
+      devRank: ready ? rankIn(recordStats.devotion, 'year') : null,
+      perRank: rankIn(perItems, 'year'),
+      multiRank: rankIn(byList(multiBy), 'year'),
+      hatRank: rankIn(byList(hatBy), 'year'),
+      streakRank: rankIn(byList(bestBy), 'year'),
       rs: rs,
       fromPartner: topPairs(fromPartner), toPartner: topPairs(toPartner)
     };
@@ -11094,9 +11146,9 @@
   function titleOf(d) {
     var momTot = d.rs.mom.total || d.mom || 0;
     if (d.hat > 0) return ['<i class="fa-solid fa-hat-wizard"></i>', '해트트릭 히어로'];
-    if (d.goalRank && d.goalRank.rank === 1) return ['<i class="fa-solid fa-futbol"></i>', '득점 선두'];
-    if (d.assistRank && d.assistRank.rank === 1) return ['<i class="fa-solid fa-handshake-angle"></i>', '도움 장인'];
-    if (d.mom >= 2 || (d.momRank && d.momRank.rank === 1)) return ['<i class="fa-solid fa-crown"></i>', '경기의 주인공'];
+    if (d.goals > 0 && d.goalRank && d.goalRank.rank === 1) return ['<i class="fa-solid fa-futbol"></i>', '득점 선두'];
+    if (d.assists > 0 && d.assistRank && d.assistRank.rank === 1) return ['<i class="fa-solid fa-handshake-angle"></i>', '도움 장인'];
+    if (d.mom >= 2 || (d.mom > 0 && d.momRank && d.momRank.rank === 1)) return ['<i class="fa-solid fa-crown"></i>', '경기의 주인공'];
     if (d.me.rate >= 90 && d.me.totalGames >= 3) return ['<i class="fa-solid fa-calendar-check"></i>', '개근 철인'];
     if ((d.rs.dev.year || 0) >= 3) return ['<i class="fa-solid fa-hand-holding-heart"></i>', '헌신의 아이콘'];
     if (d.goals >= 1 && d.assists >= 1) return ['<i class="fa-solid fa-fire"></i>', '공격 포인트 메이커'];
@@ -11120,13 +11172,21 @@
   }
 
   /* ---------- 화면 ---------- */
-  function rankTxt(r) { return r ? r.rank + '위 / ' + r.of + '명' : '기록 없음'; }
+  function rankTxt(r) {
+    if (!r) return '순위 집계 중…';
+    return '전체 ' + (r.tied > 1 ? '공동 ' : '') + r.rank + '위 / ' + r.of + '명';
+  }
+  function rankShort(r) {
+    if (!r) return '집계 중';
+    return (r.tied > 1 ? '공동 ' : '') + r.rank + '위';
+  }
 
-  function tile(icon, title, main, sub, bg) {
+  function tile(icon, title, main, rank, sub, bg) {
     return '<div class="' + (bg || 'bg-white') + ' rounded-2xl shadow-sm p-3">' +
       '<p class="text-[11px] text-gray-500 font-semibold">' + icon + ' ' + title + '</p>' +
       '<p class="text-2xl font-extrabold text-gray-900 mt-0.5">' + main + '</p>' +
-      '<p class="text-[11px] text-gray-400 mt-0.5">' + sub + '</p></div>';
+      '<p class="text-xs font-extrabold text-gray-700 mt-0.5">' + rankTxt(rank) + '</p>' +
+      (sub ? '<p class="text-[11px] text-gray-400 mt-0.5">' + sub + '</p>' : '') + '</div>';
   }
 
   function render() {
@@ -11147,7 +11207,7 @@
         '<p class="text-sm font-bold text-red-200 mt-1">' + t[0] + ' ' + t[1] + '</p>' +
         '<div id="me-hero-badges" class="hidden"></div>' +
         '<div class="grid grid-cols-4 gap-2 mt-4 text-center">' +
-          hs('출전', d.played) + hs('골', d.goals) + hs('도움', d.assists) + hs('M.O.M', d.mom) +
+          hs('출전', d.played, d.attRank) + hs('골', d.goals, d.goalRank) + hs('도움', d.assists, d.assistRank) + hs('M.O.M', d.mom, d.momRank) +
         '</div>' +
       '</div>';
 
@@ -11158,19 +11218,19 @@
           '<div><p class="text-[11px] text-gray-500 font-semibold"><i class="fa-solid fa-calendar-check mr-1"></i>출석</p>' +
           '<p class="text-2xl font-extrabold text-gray-900">' + (d.me.playedCount || 0) + '<span class="text-sm font-bold text-gray-400"> / ' + (d.me.totalGames || 0) + '경기</span></p></div>' +
           '<div class="text-right"><p class="text-xl font-extrabold text-red-600">' + rate + '%</p>' +
-          '<p class="text-[11px] text-gray-400">' + rankTxt(d.attRank) + '</p></div>' +
+          '<p class="text-xs font-extrabold text-gray-600">' + rankTxt(d.attRank) + '</p></div>' +
         '</div>' +
         '<div class="h-2.5 bg-white/70 rounded-full mt-3 overflow-hidden"><div style="width:' + Math.min(100, rate) + '%;background:linear-gradient(90deg,#ef4444,#b91c1c)" class="h-full rounded-full"></div></div>' +
-        '<p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-fire text-orange-400 mr-1"></i>연속 출전 ' + d.streakNow + '경기 · 최고 ' + d.streakBest + '경기</p>' +
+        '<p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-fire text-orange-400 mr-1"></i>연속 출전 ' + d.streakNow + '경기 · 최고 ' + d.streakBest + '경기 <span class="font-bold text-gray-500">(최고 ' + rankTxt(d.streakRank) + ')</span></p>' +
       '</div>';
 
     var tiles = '<div class="grid grid-cols-2 gap-2">' +
-      tile('<i class="fa-solid fa-futbol text-orange-500"></i>', '득점', d.goals + '골', '시즌 ' + rankTxt(d.goalRank) + (d.ready ? ' · 통산 ' + (d.rs.goal.total || 0) + '골' : ''), 'bg-orange-50') +
-      tile('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', '도움', d.assists + '도움', '시즌 ' + rankTxt(d.assistRank) + (d.ready ? ' · 통산 ' + (d.rs.assist.total || 0) : ''), 'bg-sky-50') +
-      tile('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', d.mom + '회', '시즌 ' + rankTxt(d.momRank) + (d.ready ? ' · 통산 ' + (d.rs.mom.total || 0) + '회' : ''), 'bg-violet-50') +
-      tile('<i class="fa-solid fa-shield-halved text-sky-600"></i>', '오늘의 수비수', d.defA + '회', '시즌 ' + rankTxt(d.defRank) + (d.ready ? ' · 통산 ' + (d.rs.def.total || 0) + '회' : ''), 'bg-blue-50') +
-      tile('<i class="fa-solid fa-hand text-emerald-600"></i>', '클린시트', d.gkA + '쿼터', '시즌 ' + rankTxt(d.gkaRank) + (d.ready ? ' · 통산 ' + (d.rs.gka.total || 0) + '쿼터' : ''), 'bg-emerald-50') +
-      tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ) + '점', 'GK ' + (d.ready ? (d.rs.dev.gkYear || 0) : d.gkQ) + ' · 심판 ' + (d.ready ? (d.rs.dev.refYear || 0) : d.refQ) + ' · 카풀 ' + (d.ready ? (d.rs.dev.cpYear || 0) : 0), 'bg-rose-50') +
+      tile('<i class="fa-solid fa-futbol text-orange-500"></i>', '득점', d.goals + '골', d.goalRank, d.ready ? '통산 ' + (d.rs.goal.total || 0) + '골' : '', 'bg-orange-50') +
+      tile('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', '도움', d.assists + '도움', d.assistRank, d.ready ? '통산 ' + (d.rs.assist.total || 0) + '도움' : '', 'bg-sky-50') +
+      tile('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', d.mom + '회', d.momRank, d.ready ? '통산 ' + (d.rs.mom.total || 0) + '회' : '', 'bg-violet-50') +
+      tile('<i class="fa-solid fa-shield-halved text-sky-600"></i>', '오늘의 수비수', d.defA + '회', d.defRank, d.ready ? '통산 ' + (d.rs.def.total || 0) + '회' : '', 'bg-blue-50') +
+      tile('<i class="fa-solid fa-hand text-emerald-600"></i>', '클린시트', d.gkA + '쿼터', d.gkaRank, d.ready ? '통산 ' + (d.rs.gka.total || 0) + '쿼터' : '', 'bg-emerald-50') +
+      tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ) + '점', d.devRank, 'GK ' + (d.ready ? (d.rs.dev.gkYear || 0) : d.gkQ) + ' · 심판 ' + (d.ready ? (d.rs.dev.refYear || 0) : d.refQ) + ' · 카풀 ' + (d.ready ? (d.rs.dev.cpYear || 0) : 0), 'bg-rose-50') +
       '</div>';
 
     var per = d.played ? Math.round((d.goals + d.assists) / d.played * 100) / 100 : 0;
@@ -11178,7 +11238,7 @@
       '<div class="bg-amber-50 rounded-2xl shadow-sm p-4 space-y-2">' +
         '<h4 class="text-sm font-bold text-gray-800"><i class="fa-solid fa-wand-magic-sparkles text-amber-500 mr-1.5"></i>이번 시즌 하이라이트</h4>' +
         '<div class="grid grid-cols-3 gap-2 text-center">' +
-          fs('경기당 공격P', per) + fs('멀티골 경기', d.multi) + fs('해트트릭', d.hat) +
+          fs('경기당 공격P', per, d.perRank) + fs('멀티골 경기', d.multi, d.multiRank) + fs('해트트릭', d.hat, d.hatRank) +
         '</div>' +
         (d.known ? '<p class="text-xs text-gray-500 text-center pt-1">내 팀 기준 <b class="text-gray-900">' + d.W + '승 ' + d.D + '무 ' + d.L + '패</b> <span class="text-gray-400">(팀 이름이 1팀/2팀인 경기만)</span></p>' : '') +
         pairHtml('나에게 도움을 준 선수', d.fromPartner, '<i class="fa-solid fa-handshake-angle text-sky-500"></i>') +
@@ -11237,11 +11297,15 @@
     lastShare = shareOf(d, t);
   }
 
-  function hs(label, v) {
-    return '<div class="bg-white/10 rounded-xl py-2"><p class="text-xl font-extrabold">' + v + '</p><p class="text-[10px] text-red-100">' + label + '</p></div>';
+  function hs(label, v, rank) {
+    return '<div class="bg-white/10 rounded-xl py-2 px-1"><p class="text-xl font-extrabold">' + v + '</p>' +
+      '<p class="text-[10px] text-red-100">' + label + '</p>' +
+      '<p class="text-[10px] font-bold text-white">' + rankShort(rank) + '</p></div>';
   }
-  function fs(label, v) {
-    return '<div class="bg-white/70 rounded-xl py-2"><p class="text-lg font-extrabold text-gray-900">' + v + '</p><p class="text-[10px] text-gray-500">' + label + '</p></div>';
+  function fs(label, v, rank) {
+    return '<div class="bg-white/70 rounded-xl py-2 px-1"><p class="text-lg font-extrabold text-gray-900">' + v + '</p>' +
+      '<p class="text-[10px] text-gray-500">' + label + '</p>' +
+      '<p class="text-[10px] font-extrabold text-gray-700">' + rankTxt(rank) + '</p></div>';
   }
   function pairHtml(title, list, icon) {
     if (!list.length) return '';
