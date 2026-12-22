@@ -1526,7 +1526,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.23';
+    var FC_BUILD = 'rev.24';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -18843,6 +18843,14 @@
               };
               var old = {};
               (players || []).forEach(function (p) { old[keyOf(p)] = p; });
+              // 회원 명단 자체가 바뀌었는지 (신입 승인·삭제·팀 변경) 확인해
+              // 다른 화면의 옛 명단·통계 보관본도 함께 맞춘다.
+              var rosterSig = function (list) {
+                return (list || []).filter(function (p) { return !p.isGuest && !p.isCompanion; })
+                  .map(function (p) { return (p.memberId || p.row || p.name) + ':' + (p.team || ''); })
+                  .sort().join(',');
+              };
+              var rosterBefore = rosterSig(players);
               players = (res.players || []).map(function (np) {
                 var base = old[keyOf(np)]
                   ? Object.assign({}, old[keyOf(np)])
@@ -18873,6 +18881,33 @@
               if (typeof updateSummary === 'function') updateSummary();
               if (typeof renderPlayers === 'function') renderPlayers();
               if (typeof saveFastCache === 'function') saveFastCache();
+              // 명단이 바뀌면 통계 보관본을 버리고, 지금 보고 있는
+              // 전술·통계·랜덤 화면도 새 명단으로 다시 그린다.
+              var rosterChanged = rosterSig(players) !== rosterBefore;
+              if (rosterChanged) {
+                try { recordStats = null; } catch (e2) {}
+                try { seasonResults = null; } catch (e2) {}
+              }
+              try {
+                if (typeof currentView !== 'undefined' && currentView.indexOf('formation-') === 0) {
+                  var teamAttends = players.filter(function (p) {
+                    return (currentFormationTeam === 'U' ? !p.isGuest : p.team === currentFormationTeam) &&
+                      p.status === '참석';
+                  });
+                  var fc = document.getElementById('formation-attend-count');
+                  if (fc) fc.textContent = teamAttends.length;
+                  if (typeof renderBench === 'function') renderBench();
+                } else if (typeof currentView !== 'undefined' && currentView === 'stats') {
+                  if (typeof statsSub !== 'undefined' && statsSub === 'attend') {
+                    if (typeof renderStats === 'function') renderStats();
+                  } else if (rosterChanged && typeof setStatsSub === 'function' &&
+                      typeof statsSub !== 'undefined') {
+                    setStatsSub(statsSub);
+                  }
+                } else if (typeof currentView !== 'undefined' && currentView === 'random') {
+                  if (typeof renderRandom === 'function') renderRandom();
+                }
+              } catch (e2) {}
             } catch (e) {
               if (!quiet && typeof showToast === 'function') showToast('참석 현황을 불러오지 못했어요.', true);
             } finally {
@@ -22114,11 +22149,15 @@
         retryMs = 1000;
         if (!ws) connect();
       });
-      // 연결이 없을 때만 기존 방식대로 주기적으로 맞춘다.
+      // 연결이 없을 때는 30초마다, 연결이 있어도 신호를 놓친 경우를
+      // 대비해 60초에 한 번은 참석 현황을 맞춘다 (신입 승인 등 명단 변경).
       // 전술 대화는 기존 8초·30초 확인이 그대로 맡는다.
+      var lastSafetyAt = 0;
       setInterval(function () {
-        if (window.fcRealtimeOn || !loggedIn()) return;
+        if (!loggedIn()) return;
         if (document.visibilityState === 'hidden') return;
+        if (window.fcRealtimeOn && Date.now() - lastSafetyAt < 60000) return;
+        lastSafetyAt = Date.now();
         runSoon('attendance', function () {
           if (window.fcAttendanceRealtimeRefresh) window.fcAttendanceRealtimeRefresh();
         });
