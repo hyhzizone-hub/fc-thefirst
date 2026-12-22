@@ -1526,7 +1526,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.30';
+    var FC_BUILD = 'rev.31';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -5158,9 +5158,9 @@
           value: total ? x.total : x.year,
           other: total ? x.year : x.total,
           label: `${total ? x.total : x.year}점`,
-          sub: `무실점 ${total ? (x.cleanTotal || 0) : (x.cleanYear || 0)} · 1실점 ${total ? (x.oneTotal || 0) : (x.oneYear || 0)} · 2실점 ${total ? (x.twoTotal || 0) : (x.twoYear || 0)} · ${total ? `${selectedYear} 시즌 ${x.year}점` : `통산 ${x.total}점`}`
+          sub: ''
         }));
-        summary = `무실점 3점 · 1실점 2점 · 2실점 1점 · 총 ${sum(items.map(i => i.value))}점`;
+        summary = '무실점 3점 · 1실점 2점 · 2실점 1점';
       } else if (statsSub === 'defender') {
         items = (recordStats.defender || []).map(x => ({
           name: x.label || x.name, memberId: x.memberId,
