@@ -1526,7 +1526,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.34';
+    var FC_BUILD = 'rev.35';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -18594,7 +18594,7 @@
         '#fc-match-card .fc-mc-chip .fc-mc-me-tag{font-size:10px;font-weight:900;background:#27272a;color:#fff;border-radius:999px;padding:2px 6px;line-height:1.2;}',
         '#fc-match-card .fc-mc-chip .fc-mc-kind{font-size:10px;font-weight:800;color:inherit;opacity:.72;}',
         '#fc-match-card .fc-mc-chip-more{font:inherit;font-weight:900;cursor:pointer;-webkit-tap-highlight-color:transparent;}',
-        '#fc-match-card button.fc-mc-chip{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;}',
+        '#fc-match-card button.fc-mc-chip{font:inherit;font-size:12px;cursor:pointer;-webkit-tap-highlight-color:transparent;}',
         '#fc-match-card .fc-mc-att-more{display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;margin-top:10px;border:0;border-radius:12px;background:#f4f4f5;color:#3f3f46;font:inherit;font-size:12px;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent;}',
         'html.dark #fc-match-card{background:#1e1e21;border-color:#34343a;box-shadow:0 4px 14px rgba(0,0,0,.35);color:#f4f4f5;}',
         'html.dark #fc-match-card .fc-mc-head h3{color:#f4f4f5;}',
@@ -19101,6 +19101,10 @@
                 return '<button type="button" class="fc-mc-chip' + teamCls + '" data-mc-guest-delete="' + Number(p.guestId) +
                   '" data-mc-guest-name="' + esc(p.name) + '" title="눌러서 게스트 삭제" aria-label="' + esc(p.name) + ' 게스트 삭제">' + chipInner + '</button>';
               }
+              if (!p.isGuest && !p.isCompanion) {
+                return '<button type="button" class="fc-mc-chip' + teamCls + (mine ? ' me' : '') + '" data-mc-player-name="' + esc(p.name) +
+                  '" data-mc-player-id="' + (Number(p.memberId) || 0) + '" aria-label="' + esc(p.name) + ' 선수 정보 보기">' + chipInner + '</button>';
+              }
               return '<span class="fc-mc-chip' + teamCls + (mine ? ' me' : '') + '"' + teamTitle + '>' + chipInner + '</span>';
             }).join('');
             chips += '<button type="button" class="fc-mc-chip fc-mc-chip-more fc-mc-chip-hidden" data-mc-att-more aria-expanded="' +
@@ -19189,6 +19193,13 @@
           else if (adm.getAttribute('data-mc-admin') === 'remind' && typeof window.fcRemindNonVoters === 'function') window.fcRemindNonVoters();
           else if (adm.getAttribute('data-mc-admin') === 'notice' && typeof openShareModal === 'function') openShareModal('schedule');
           else if (adm.getAttribute('data-mc-admin') === 'guest' && typeof openGuestModal === 'function') openGuestModal();
+          return;
+        }
+        var pl = e.target.closest ? e.target.closest('[data-mc-player-name]') : null;
+        if (pl) {
+          if (typeof openPlayerCard === 'function') {
+            openPlayerCard(pl.getAttribute('data-mc-player-name'), pl.getAttribute('data-mc-player-id'));
+          }
           return;
         }
         var gd = e.target.closest ? e.target.closest('[data-mc-guest-delete]') : null;
