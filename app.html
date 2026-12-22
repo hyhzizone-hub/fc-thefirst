@@ -1526,7 +1526,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.22';
+    var FC_BUILD = 'rev.23';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -11217,10 +11217,13 @@
   }
 
   function tile(icon, title, main, rank, sub, bg) {
+    // 개인 기록 6개 항목: 순위는 큰 숫자 오른쪽 빈 공간에 같은 크기·오른쪽 정렬로
     return '<div class="' + (bg || 'bg-white') + ' rounded-2xl shadow-sm p-3">' +
       '<p class="text-[11px] text-gray-500 font-semibold">' + icon + ' ' + title + '</p>' +
-      '<p class="text-2xl font-extrabold text-gray-900 mt-0.5">' + main + '</p>' +
-      '<p class="text-xs font-extrabold text-gray-700 mt-0.5">' + rankTxt(rank) + '</p>' +
+      '<div class="flex items-end justify-between gap-1 mt-0.5">' +
+        '<p class="text-2xl font-extrabold text-gray-900 whitespace-nowrap">' + main + '</p>' +
+        '<p class="text-sm font-extrabold text-gray-700 text-right whitespace-nowrap shrink-0" style="padding-bottom:3px">' + rankTxt(rank) + '</p>' +
+      '</div>' +
       (sub ? '<p class="text-[11px] text-gray-400 mt-0.5">' + sub + '</p>' : '') + '</div>';
   }
 
