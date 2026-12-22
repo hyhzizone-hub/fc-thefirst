@@ -1526,7 +1526,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.27';
+    var FC_BUILD = 'rev.28';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -4906,7 +4906,7 @@
         if (!seasonResults) loadSeasonResults();
         return;
       }
-      if (recordStats && String(recordStats.year) === String(selectedYear) && !(sub === 'attack' && !recordStats.appearances)) {
+      if (recordStats && String(recordStats.year) === String(selectedYear) && !(sub === 'attack' && !recordStats.appearances) && !(sub === 'keeper' && (recordStats.keeper || []).some(x => x.cleanYear == null))) {
         if (sub === 'summary') renderSummary();
         else renderRecordStats();
       } else {
@@ -5007,7 +5007,7 @@
             ${cell('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', '도움', ready ? `${v(a, 'year')}도움` : '…', `통산 ${v(a, 'total')}${ready ? '도움' : ''}`, 'bg-sky-50')}
             ${cell('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', ready ? `${v(m, 'year')}회` : '…', `통산 ${v(m, 'total')}${ready ? '회' : ''}`, 'bg-violet-50')}
             ${cell('<i class="fa-solid fa-shield-halved text-sky-600"></i>', '오늘의 수비수', ready ? `${v(df, 'year')}회` : '…', `통산 ${v(df, 'total')}${ready ? '회' : ''}`, 'bg-blue-50')}
-            ${cell('<i class="fa-solid fa-hand text-emerald-600"></i>', '클린시트', ready ? `${v(gk, 'year')}쿼터` : '…', `통산 ${v(gk, 'total')}${ready ? '쿼터' : ''}`, 'bg-emerald-50')}
+            ${cell('<i class="fa-solid fa-hand text-emerald-600"></i>', '골키퍼', ready ? `${v(gk, 'year')}점` : '…', ready ? `통산 ${v(gk, 'total')}점 · 무실점 ${gk.cleanYear || 0} · 1실점 ${gk.oneYear || 0}` : '통산 …', 'bg-emerald-50')}
             ${cell('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', ready ? `${v(d, 'year')}점` : '…', `통산 ${v(d, 'total')}${ready ? '점' : ''}`, 'bg-rose-50')}
           </div>
         </div>`;
@@ -5114,7 +5114,7 @@
             ${row('헌신왕', topText(topDevotion, '점', true), 'bg-rose-50', 'fa-hand-holding-heart text-rose-500')}
             ${row('올해의 선수', topText(topMom, '회', true), 'bg-violet-50', 'fa-trophy text-violet-600')}
             ${row('올해의 수비수', topText(topDefender, '회', true), 'bg-blue-50', 'fa-shield-halved text-blue-600')}
-            ${row('올해의 골키퍼', topText(topKeeper, '쿼터', true), 'bg-emerald-50', 'fa-hand text-emerald-600')}
+            ${row('올해의 골키퍼', topText(topKeeper, '점', true), 'bg-emerald-50', 'fa-hand text-emerald-600')}
           </div>
           <p class="text-[11px] text-gray-400 mt-2">출석은 실제 경기 기록으로 세고, 게스트는 계산에서 빼요.</p>
         </div>`;
@@ -5130,7 +5130,7 @@
       document.getElementById('basis-total').className = 'py-2 rounded-lg transition ' +
         (total ? 'bg-white text-blue-900 shadow-sm' : 'text-gray-500 hover:text-gray-700');
 
-      const titles = { goal: '득점 순위', assist: '도움 순위', attack: '경기당 공격포인트 순위', mom: 'M.O.M 순위', defender: '오늘의 수비수 선정 순위', keeper: '골키퍼 클린시트 쿼터 순위', devotion: '헌신 순위 (GK·심판 1점 + 카풀 운전 0.5점)' };
+      const titles = { goal: '득점 순위', assist: '도움 순위', attack: '경기당 공격포인트 순위', mom: 'M.O.M 순위', defender: '오늘의 수비수 선정 순위', keeper: '골키퍼 포인트 순위', devotion: '헌신 순위 (GK·심판 1점 + 카풀 운전 0.5점)' };
       const scope = total ? '통산' : `${selectedYear} 시즌`;
       document.getElementById('rs-title').textContent = `${scope} · ${titles[statsSub] || ''}`;
 
@@ -5152,16 +5152,24 @@
           sub: total ? `${selectedYear} 시즌 ${x.year}${unit}` : `통산 ${x.total}${unit}`
         }));
         summary = `${matchNum}경기 · 총 ${sum(items.map(i => i.value))}${unit}`;
-      } else if (statsSub === 'defender' || statsSub === 'keeper') {
-        const u = statsSub === 'keeper' ? '쿼터' : '회';
-        items = (recordStats[statsSub] || []).map(x => ({
+      } else if (statsSub === 'keeper') {
+        items = (recordStats.keeper || []).map(x => ({
           name: x.label || x.name, memberId: x.memberId,
           value: total ? x.total : x.year,
           other: total ? x.year : x.total,
-          label: `${total ? x.total : x.year}${u}`,
-          sub: total ? `${selectedYear} 시즌 ${x.year}${u}` : `통산 ${x.total}${u}`
+          label: `${total ? x.total : x.year}점`,
+          sub: `무실점 ${total ? (x.cleanTotal || 0) : (x.cleanYear || 0)} · 1실점 ${total ? (x.oneTotal || 0) : (x.oneYear || 0)} · ${total ? `${selectedYear} 시즌 ${x.year}점` : `통산 ${x.total}점`}`
         }));
-        summary = statsSub === 'keeper' ? `클린시트(GK로 실점 없이 막은 쿼터) · 총 ${sum(items.map(i => i.value))}쿼터` : `총 ${sum(items.map(i => i.value))}회 선정 · 경기마다 팀별 1명`;
+        summary = `무실점 쿼터 2점 · 1실점 쿼터 1점 · 총 ${sum(items.map(i => i.value))}점`;
+      } else if (statsSub === 'defender') {
+        items = (recordStats.defender || []).map(x => ({
+          name: x.label || x.name, memberId: x.memberId,
+          value: total ? x.total : x.year,
+          other: total ? x.year : x.total,
+          label: `${total ? x.total : x.year}회`,
+          sub: total ? `${selectedYear} 시즌 ${x.year}회` : `통산 ${x.total}회`
+        }));
+        summary = `총 ${sum(items.map(i => i.value))}회 선정 · 경기마다 팀별 1명`;
       } else if (statsSub === 'mom') {
         items = recordStats.mom.map(x => ({
           name: x.label || x.name, memberId: x.memberId,
@@ -11072,10 +11080,10 @@
         });
       };
       var isDef = picked('D');
-      var cleanQ = (m.quarters || []).filter(function (q) {
-        return (isMe(q.gk1Id, q.gk1) && Number(q.score2) === 0) ||
-          (isMe(q.gk2Id, q.gk2) && Number(q.score1) === 0);
-      }).length;
+      var cleanQ = (m.quarters || []).reduce(function (acc, q) {
+        var conceded = isMe(q.gk1Id, q.gk1) ? Number(q.score2) : isMe(q.gk2Id, q.gk2) ? Number(q.score1) : null;
+        return acc + (conceded === 0 ? 2 : conceded === 1 ? 1 : 0);
+      }, 0);   // 골키퍼 포인트 (무실점 2점, 1실점 1점)
       if (isDef) defA++;
       gkA += cleanQ;
       (m.quarters || []).forEach(function (q) {
@@ -11284,7 +11292,7 @@
       tile('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', '도움', d.assists + '도움', d.assistRank, d.ready ? '통산 ' + (d.rs.assist.total || 0) + '도움' : '', 'bg-sky-50') +
       tile('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', d.mom + '회', d.momRank, d.ready ? '통산 ' + (d.rs.mom.total || 0) + '회' : '', 'bg-violet-50') +
       tile('<i class="fa-solid fa-shield-halved text-sky-600"></i>', '오늘의 수비수', d.defA + '회', d.defRank, d.ready ? '통산 ' + (d.rs.def.total || 0) + '회' : '', 'bg-blue-50') +
-      tile('<i class="fa-solid fa-hand text-emerald-600"></i>', '클린시트', d.gkA + '쿼터', d.gkaRank, d.ready ? '통산 ' + (d.rs.gka.total || 0) + '쿼터' : '', 'bg-emerald-50') +
+      tile('<i class="fa-solid fa-hand text-emerald-600"></i>', '골키퍼', d.gkA + '점', d.gkaRank, d.ready ? '통산 ' + (d.rs.gka.total || 0) + '점 · 무실점 ' + (d.rs.gka.cleanYear || 0) + ' · 1실점 ' + (d.rs.gka.oneYear || 0) : '', 'bg-emerald-50') +
       tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ) + '점', d.devRank, 'GK ' + (d.ready ? (d.rs.dev.gkYear || 0) : d.gkQ) + ' · 심판 ' + (d.ready ? (d.rs.dev.refYear || 0) : d.refQ) + ' · 카풀 ' + (d.ready ? (d.rs.dev.cpYear || 0) : 0), 'bg-rose-50') +
       '</div>';
 
@@ -11328,7 +11336,7 @@
           if (r.a) chips += '<span class="px-1.5 py-0.5 rounded bg-gray-100 text-[11px] font-bold"><i class="fa-solid fa-handshake-angle mr-0.5 text-sky-500"></i>' + r.a + '</span>';
           if (r.mom) chips += '<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 text-[11px] font-bold"><i class="fa-solid fa-crown"></i></span>';
           if (r.def) chips += '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 text-[11px] font-bold"><i class="fa-solid fa-shield-halved"></i></span>';
-          if (r.gka) chips += '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[11px] font-bold" title="GK 클린시트 쿼터"><i class="fa-solid fa-hand mr-0.5"></i>' + r.gka + '</span>';
+          if (r.gka) chips += '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[11px] font-bold" title="GK 포인트"><i class="fa-solid fa-hand mr-0.5"></i>' + r.gka + '</span>';
           return '<div class="py-2 flex items-center justify-between gap-2">' +
             '<div class="min-w-0"><p class="text-[11px] text-gray-400">' + fmtMatchDate(m.date) + (m.kind === '번개' ? ' · <i class="fa-solid fa-bolt"></i> 번개' : '') + '</p>' +
             '<p class="text-sm font-bold truncate"><span class="' + teamTone(m.team1).text + '">' + esc(m.team1) + '</span>' +
@@ -18166,10 +18174,10 @@
             (m.mom || []).some(function (n, i) { return sameAs((m.momIds || [])[i], n, curId, name); });
           if (mom) MOM++;
           var isDef = pickedIn(m, 'D');
-          var isGkA = (m.quarters || []).filter(function (q) {   // GK 무실점 쿼터 수
-            return (sameAs(q.gk1Id, q.gk1, curId, name) && Number(q.score2) === 0) ||
-              (sameAs(q.gk2Id, q.gk2, curId, name) && Number(q.score1) === 0);
-          }).length;
+          var isGkA = (m.quarters || []).reduce(function (acc, q) {   // GK 포인트 (무실점 2점, 1실점 1점)
+            var conceded = sameAs(q.gk1Id, q.gk1, curId, name) ? Number(q.score2) : sameAs(q.gk2Id, q.gk2, curId, name) ? Number(q.score1) : null;
+            return acc + (conceded === 0 ? 2 : conceded === 1 ? 1 : 0);
+          }, 0);
           if (isDef) DEF++;
           GKA += isGkA;
           (m.quarters || []).forEach(function (q) {
@@ -18194,7 +18202,7 @@
             tile(A, '도움', 'text-sky-600') +
             tile(MOM, 'M.O.M', 'text-violet-600') +
             tile(DEF, '오늘의 수비수', 'text-sky-700') +
-            tile(GKA, '클린시트 쿼터', 'text-emerald-600') +
+            tile(GKA + '점', '골키퍼', 'text-emerald-600') +
             tile(dev == null ? '-' : dev, '헌신') +
           '</div>' +
           '<p class="text-[11px] text-gray-400">헌신: GK·심판·카풀 운전 합산 · GK ' + gk + '쿼터 · 심판 ' + ref + '쿼터</p>' +
@@ -18246,7 +18254,7 @@
             if (x.a) chips += '<span class="px-1.5 py-0.5 rounded bg-gray-100 text-[11px] font-bold"><i class="fa-solid fa-handshake-angle mr-0.5 text-sky-500"></i>' + x.a + '</span>';
             if (x.mom) chips += '<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 text-[11px] font-bold"><i class="fa-solid fa-crown"></i></span>';
             if (x.def) chips += '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 text-[11px] font-bold"><i class="fa-solid fa-shield-halved"></i></span>';
-            if (x.gka) chips += '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[11px] font-bold" title="GK 클린시트 쿼터"><i class="fa-solid fa-hand mr-0.5"></i>' + x.gka + '</span>';
+            if (x.gka) chips += '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[11px] font-bold" title="GK 포인트"><i class="fa-solid fa-hand mr-0.5"></i>' + x.gka + '</span>';
             var tone = typeof teamTone === 'function' ? teamTone : function () { return { text: 'text-gray-700' }; };
             return '<div class="py-2 flex items-center justify-between gap-2"><div class="min-w-0">' +
               '<p class="text-[11px] text-gray-400">' + fmtMatchDate(m.date) + (m.kind === '번개' ? ' · <i class="fa-solid fa-bolt"></i> 번개' : '') + (m.external ? ' · 대외전' : '') + '</p>' +
