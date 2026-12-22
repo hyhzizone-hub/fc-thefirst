@@ -1526,7 +1526,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.25';
+    var FC_BUILD = 'rev.26';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -9513,7 +9513,7 @@
         return '<button type="button" onclick="fmCmWho(' + c.id + ')" title="공감한 사람" ' +
           'class="absolute z-10 inline-flex items-center bg-white border border-gray-200 shadow-sm rounded-full px-1.5 py-px text-[10px] leading-4 ' +
           (c.liked ? 'text-rose-500 font-bold' : 'text-gray-500') + '" ' +
-          'style="bottom:-9px;' + (c.mine ? 'left:8px' : 'right:8px') + '">' +
+          'style="bottom:-17px;' + (c.mine ? 'left:8px' : 'right:8px') + '">' +
           '<i class="fa-solid fa-thumbs-up" style="margin-right:2px"></i>' + c.likes + '</button>';
       }
       // 공감 한 글의 배지만 바로 바꿈 (대화 전체를 다시 그리지 않음)
@@ -9521,7 +9521,7 @@
         var el = document.getElementById('cm-like-' + c.id);
         if (el) el.innerHTML = cmLikeBadge(c);
         var row = document.getElementById('cm-row-' + c.id);
-        if (row) row.classList.toggle('pb-2', !!c.likes);   // 배지가 다음 글과 겹치지 않게
+        if (row) row.style.paddingBottom = c.likes ? '20px' : '';   // 배지가 다음 글과 겹치지 않게 아래 여백 확보
         lastSig = '';   // 다음 전체 그리기 때 최신 상태로 맞추게 표시 초기화
       }
       function paintSheet(toBottom) {
@@ -9577,7 +9577,7 @@
               '<span id="cm-like-' + c.id + '">' + cmLikeBadge(c) + '</span></div>';
           var meta = '<div class="shrink-0 flex flex-col justify-end text-[10px] text-gray-400 whitespace-nowrap" style="gap:2px;' +
               (c.mine ? 'align-items:flex-end' : 'align-items:flex-start') + '">' + cmMetaInner(c) + '</div>';
-          html += '<div id="cm-row-' + c.id + '" class="' + (cont ? 'pt-0.5' : 'pt-2') + (c.likes ? ' pb-2' : '') + '">' +
+          html += '<div id="cm-row-' + c.id + '" class="' + (cont ? 'pt-0.5' : 'pt-2') + '"' + (c.likes ? ' style="padding-bottom:20px"' : '') + '>' +
             (!c.mine && !cont ? '<p class="text-[11px] font-bold text-gray-600 mb-0.5 ml-1">' + esc(c.name) + '</p>' : '') +
             '<div class="flex items-end gap-1' + (c.mine ? ' justify-end' : '') + '">' +
             (c.mine ? meta + bubble : bubble + meta) + '</div></div>';
