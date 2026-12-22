@@ -1526,7 +1526,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.26';
+    var FC_BUILD = 'rev.27';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -9101,13 +9101,13 @@
               '<div id="cm-bpick" class="hidden flex items-center gap-1.5"></div>' +
               '<div id="cm-photo" class="hidden items-center gap-2"></div>' +
               '<div class="flex items-end gap-2">' +
-                '<button type="button" id="cm-attach" onclick="fmCmAttach()" class="shrink-0 h-[38px] px-2.5 rounded-lg text-xs font-bold bg-gray-100 text-gray-500"></button>' +
-                '<button type="button" id="cm-photo-btn" onclick="fmCmPhotoPick()" title="사진 올리기" class="shrink-0 h-[38px] w-[38px] rounded-lg text-sm bg-gray-100 text-gray-500"><i class="fa-regular fa-image"></i></button>' +
+                '<button type="button" id="cm-attach" onclick="fmCmAttach()" class="rounded-lg font-bold bg-gray-100 text-gray-500" style="width:38px;height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;padding:0;position:relative"></button>' +
+                '<button type="button" id="cm-photo-btn" onclick="fmCmPhotoPick()" title="사진 올리기" class="rounded-lg bg-gray-100 text-gray-500" style="width:38px;height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;padding:0;position:relative"><i class="fa-regular fa-image" style="font-size:16px;line-height:1"></i></button>' +
                 '<input type="file" id="cm-photo-file" accept="image/*" class="hidden">' +
                 '<textarea id="cm-input" rows="1" maxlength="1000" name="fm_opinion_text" autocomplete="off" autocorrect="off" spellcheck="false" ' +
                   'data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="의견 남기기 (@이름으로 부르기)" ' +
                   'class="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-300 resize-none max-h-28" style="min-height:38px"></textarea>' +
-                '<button type="button" id="cm-send" onclick="fmCommentSend()" class="shrink-0 h-[38px] bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold px-3.5 rounded-lg transition">보내기</button>' +
+                '<button type="button" id="cm-send" onclick="fmCommentSend()" class="shrink-0 bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold rounded-lg transition" style="height:38px;padding:0 14px">보내기</button>' +
               '</div>' +
             '</div>' +
             '<p id="cm-past" class="hidden bg-white border-t border-gray-200 text-center text-xs text-gray-400 py-3">지난 주 의견은 볼 수만 있어요.</p>' +
@@ -9623,8 +9623,9 @@
       function paintAttach() {
         var b = $('cm-attach');
         if (!b) return;
-        b.className = 'shrink-0 h-[38px] px-2.5 rounded-lg text-xs font-bold ' + (attach ? 'bg-blue-600 text-white' : (pickOpen ? 'bg-blue-50 text-blue-600' : 'bg-gray-100 text-gray-500'));
-        b.innerHTML = '<i class="fa-solid fa-chess-board"></i>' + (attach ? ' ' + attach + '번' : '');
+        b.className = 'rounded-lg font-bold ' + (attach ? 'bg-blue-600 text-white' : (pickOpen ? 'bg-blue-50 text-blue-600' : 'bg-gray-100 text-gray-500'));
+        b.style.cssText = 'width:38px;height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;padding:0;position:relative';
+        b.innerHTML = '<i class="fa-solid fa-chess-board" style="font-size:16px;line-height:1"></i>' + (attach ? '<span style="position:absolute;top:-5px;right:-5px;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:#fff;color:#2563eb;font-size:10px;font-weight:800;line-height:15px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.25)">' + attach + '</span>' : '');
         b.title = '의견에 붙일 보드 고르기';
         // 보드 고르기 줄: [안 붙임] [1번] [2번] [3번] [4번]
         var pk = $('cm-bpick');
