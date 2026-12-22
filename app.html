@@ -1526,7 +1526,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.32';
+    var FC_BUILD = 'rev.33';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -5180,7 +5180,7 @@
         }));
         summary = `${matchNum}경기 · 총 ${sum(items.map(i => i.value))}회 선정`;
       } else if (statsSub === 'attack') {
-        // 경기당 공격포인트: 전체 경기의 50% 이상 출전한 회원만 (홀수면 올림)
+        // 경기당 공격포인트: 전체의 50% 이상 나온 회원만 (홀수면 올림). 2026은 경기 건수, 2027부터 날짜 단위
         const need = Math.ceil(matchNum / 2);
         const pts = {};
         [recordStats.goals, recordStats.assists].forEach(list => (list || []).forEach(x => {
@@ -5197,8 +5197,8 @@
             sub: `${p}P · ${played}경기`
           };
         }).filter(i => matchNum > 0 && i.played >= need);
-        summary = `${matchNum}경기 · ${need}경기 이상 출전`;
-        note = `<p class="text-[11px] text-gray-400 pt-3">전체 경기의 50% 이상 출전한 회원만 표시해요. (${matchNum}경기 중 ${need}경기 이상)</p>`;
+        summary = `${matchNum}경기 · ${need}경기 이상`;
+        note = `<p class="text-[11px] text-gray-400 pt-3">전체의 50% 이상 나온 회원만 표시해요. (${matchNum}경기 중 ${need}경기 이상)</p>`;
       } else {
         items = recordStats.devotion.map(x => ({
           name: x.label || x.name, memberId: x.memberId,
@@ -11110,10 +11110,16 @@
       log.push({ m: m, g: g, a: a, mom: isMom, def: isDef, gka: cleanQ, res: res });
     });
 
-    // 연속 출전 (시즌 경기 기준)
+    // 연속 출석 (날짜 단위: 같은 날 여러 경기는 한 번)
     var cur = 0, best = 0;
+    var dateSeen = {}, matchDates = [];
     sm.forEach(function (m) {
-      if (inMatch(m)) { cur++; if (cur > best) best = cur; } else cur = 0;
+      var ds = String(m.date).slice(0, 10);
+      if (!dateSeen[ds]) { dateSeen[ds] = { date: ds, mine: false }; matchDates.push(dateSeen[ds]); }
+      if (inMatch(m)) dateSeen[ds].mine = true;
+    });
+    matchDates.forEach(function (d) {
+      if (d.mine) { cur++; if (cur > best) best = cur; } else cur = 0;
     });
 
     var me = (players || []).filter(function (p) { return !p.isGuest && isMe(p.memberId, p.name); })[0] ||
@@ -11127,15 +11133,17 @@
     }
     // 하이라이트 순위: 시즌 경기 기록에서 회원번호 기준으로 셈 (게스트는 번호가 없어 빠짐)
     var playedBy = {}, pointBy = {}, multiBy = {}, hatBy = {}, curBy = {}, bestBy = {};
+    var legacyYear = Number(year) <= 2026;   // 2026 통계는 출전수(경기 건수) 그대로
+    var playedDateSeen = {};
     sm.forEach(function (m) {
       var inIds = {};
       (m.participantIds || []).forEach(function (id) { if (Number(id)) inIds[Number(id)] = 1; });
       Object.keys(inIds).forEach(function (id) {
-        playedBy[id] = (playedBy[id] || 0) + 1;
-        curBy[id] = (curBy[id] || 0) + 1;
-        if (curBy[id] > (bestBy[id] || 0)) bestBy[id] = curBy[id];
+        if (legacyYear || !playedDateSeen[id + '|' + String(m.date).slice(0, 10)]) {
+          playedBy[id] = (playedBy[id] || 0) + 1;
+        }
+        playedDateSeen[id + '|' + String(m.date).slice(0, 10)] = 1;
       });
-      Object.keys(curBy).forEach(function (id) { if (!inIds[id]) curBy[id] = 0; });
       var goalCnt = {};
       goalsOf(m).forEach(function (x) {
         if (Number(x.scorerId) && x.scorer !== '게스트' && x.scorer !== '자책골') {
@@ -11149,22 +11157,35 @@
         if (goalCnt[id] >= 3) hatBy[id] = (hatBy[id] || 0) + 1;
       });
     });
+    matchDates.forEach(function (d) {
+      var inIds = {};
+      sm.forEach(function (m) {
+        if (String(m.date).slice(0, 10) !== d.date) return;
+        (m.participantIds || []).forEach(function (id) { if (Number(id)) inIds[Number(id)] = 1; });
+      });
+      Object.keys(inIds).forEach(function (id) {
+        curBy[id] = (curBy[id] || 0) + 1;
+        if (curBy[id] > (bestBy[id] || 0)) bestBy[id] = curBy[id];
+      });
+      Object.keys(curBy).forEach(function (id) { if (!inIds[id]) curBy[id] = 0; });
+    });
     function byList(map, fn) {
       return Object.keys(map).map(function (id) {
         return { memberId: Number(id), year: fn ? fn(id) : map[id] };
       });
     }
-    // 경기당 공격P 순위는 전체 경기의 50% 이상 출전한 회원끼리만 (홀수면 올림)
-    var perNeed = Math.ceil(sm.length / 2);
+    // 경기당 공격P 순위는 전체의 50% 이상 나온 회원끼리만 (홀수면 올림)
+    var perBase = legacyYear ? sm.length : matchDates.length;
+    var perNeed = Math.ceil(perBase / 2);
     var perVals = (players || []).filter(function (p) {
       return !p.isGuest && !p.isCompanion && Number(p.memberId) &&
-        sm.length > 0 && (playedBy[p.memberId] || 0) >= perNeed;
+        perBase > 0 && (playedBy[p.memberId] || 0) >= perNeed;
     }).map(function (p) {
       var id = Number(p.memberId);
       return { memberId: id, year: playedBy[id] ? Math.round((pointBy[id] || 0) / playedBy[id] * 10000) / 10000 : 0 };
     });
     var myPlayed = myId ? (playedBy[myId] || 0) : mine.length;
-    var perRank = (sm.length > 0 && myPlayed >= perNeed)
+    var perRank = (perBase > 0 && myPlayed >= perNeed)
       ? rankIn(perVals, 'year', perVals.map(function (x) { return x.memberId; }))
       : { below: true };
 
@@ -11176,7 +11197,7 @@
 
     return {
       name: name, year: year, ready: ready, sm: sm, mine: mine, log: log,
-      played: mine.length, seasonMatches: sm.length,
+      played: mine.length, myPlayed: myPlayed, seasonMatches: sm.length,
       goals: tG, assists: tA, multi: multi, hat: hat, mom: mom, gkQ: gkQ, refQ: refQ, defA: defA, gkA: gkA,
       W: W, D: D, L: L, known: known,
       streakNow: cur, streakBest: best,
@@ -11211,8 +11232,8 @@
     if ((d.rs.dev.year || 0) >= 3) return ['<i class="fa-solid fa-hand-holding-heart"></i>', '헌신의 아이콘'];
     if (d.goals >= 1 && d.assists >= 1) return ['<i class="fa-solid fa-fire"></i>', '공격 포인트 메이커'];
     if (d.goals >= 1) return ['<i class="fa-solid fa-fire"></i>', '골 맛을 본 선수'];
-    if (d.streakBest >= 3) return ['<i class="fa-solid fa-person-running"></i>', '꾸준한 출전러'];
-    if (d.played >= 1) return ['<i class="fa-solid fa-seedling"></i>', '성장 중인 선수'];
+    if (d.streakBest >= 3) return ['<i class="fa-solid fa-person-running"></i>', '꾸준한 출석러'];
+    if ((d.me.playedCount || 0) >= 1 || d.played >= 1) return ['<i class="fa-solid fa-seedling"></i>', '성장 중인 선수'];
     return ['<i class="fa-solid fa-hourglass-half"></i>', '첫 경기를 기다리는 중'];
   }
   function badgesOf(d) {
@@ -11223,7 +11244,7 @@
       { i: '🎩', t: '해트트릭', ok: d.hat >= 1 },
       { i: '🎯', t: '첫 도움', ok: d.assists >= 1 },
       { i: '👑', t: 'M.O.M', ok: d.mom >= 1 || momTot >= 1 },
-      { i: '🔗', t: '3연속 출전', ok: d.streakBest >= 3 },
+      { i: '🔗', t: '3연속 출석', ok: d.streakBest >= 3 },
       { i: '🏅', t: '개근', ok: d.me.rate >= 100 && d.me.totalGames >= 3 },
       { i: '🧤', t: '헌신', ok: (d.rs.dev.year || (d.gkQ + d.refQ)) >= 1 }
     ];
@@ -11270,7 +11291,7 @@
         '<p class="text-sm font-bold text-red-200 mt-1">' + t[0] + ' ' + t[1] + '</p>' +
         '<div id="me-hero-badges" class="hidden"></div>' +
         '<div class="grid grid-cols-4 gap-2 mt-4 text-center">' +
-          hs('출전', d.played, d.attRank) + hs('골', d.goals, d.goalRank) + hs('도움', d.assists, d.assistRank) + hs('M.O.M', d.mom, d.momRank) +
+          hs('출석', d.me.playedCount || 0, d.attRank) + hs('골', d.goals, d.goalRank) + hs('도움', d.assists, d.assistRank) + hs('M.O.M', d.mom, d.momRank) +
         '</div>' +
       '</div>';
 
@@ -11278,13 +11299,13 @@
     var attend =
       '<div class="bg-red-50 rounded-2xl shadow-sm p-4">' +
         '<div class="flex items-end justify-between">' +
-          '<div><p class="text-[11px] text-gray-500 font-semibold"><i class="fa-solid fa-calendar-check mr-1"></i>출석</p>' +
-          '<p class="text-2xl font-extrabold text-gray-900">' + (d.me.playedCount || 0) + '<span class="text-sm font-bold text-gray-400"> / ' + (d.me.totalGames || 0) + '경기</span></p></div>' +
-          '<div class="text-right"><p class="text-xl font-extrabold text-red-600">' + rate + '%</p>' +
+          '<div><p class="text-[11px] text-gray-500 font-semibold"><i class="fa-solid fa-calendar-check mr-1"></i>출석률</p>' +
+          '<p class="text-2xl font-extrabold text-red-600">' + rate + '%</p></div>' +
+          '<div class="text-right"><p class="text-sm font-extrabold text-gray-900">' + (d.me.playedCount || 0) + '<span class="text-[11px] font-bold text-gray-400"> / ' + (d.me.totalGames || 0) + '경기</span></p>' +
           '<p class="text-xs font-extrabold text-gray-600">' + rankTxt(d.attRank) + '</p></div>' +
         '</div>' +
         '<div class="h-2.5 bg-white/70 rounded-full mt-3 overflow-hidden"><div style="width:' + Math.min(100, rate) + '%;background:linear-gradient(90deg,#ef4444,#b91c1c)" class="h-full rounded-full"></div></div>' +
-        '<p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-fire text-orange-400 mr-1"></i>연속 출전 ' + d.streakNow + '경기 · 최고 ' + d.streakBest + '경기 <span class="font-bold text-gray-500">(최고 ' + rankTxt(d.streakRank) + ')</span></p>' +
+        '<p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-fire text-orange-400 mr-1"></i>연속 출석 ' + d.streakNow + '회 · 최고 ' + d.streakBest + '회 <span class="font-bold text-gray-500">(최고 ' + rankTxt(d.streakRank) + ')</span></p>' +
       '</div>';
 
     var tiles = '<div class="grid grid-cols-2 gap-2">' +
@@ -11296,7 +11317,7 @@
       tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ) + '점', d.devRank, 'GK ' + (d.ready ? (d.rs.dev.gkYear || 0) : d.gkQ) + ' · 심판 ' + (d.ready ? (d.rs.dev.refYear || 0) : d.refQ) + ' · 카풀 ' + (d.ready ? (d.rs.dev.cpYear || 0) : 0), 'bg-rose-50') +
       '</div>';
 
-    var per = d.played ? Math.round((d.goals + d.assists) / d.played * 100) / 100 : 0;
+    var per = d.myPlayed ? Math.round((d.goals + d.assists) / d.myPlayed * 100) / 100 : 0;
     var fun =
       '<div class="bg-amber-50 rounded-2xl shadow-sm p-4 space-y-2">' +
         '<h4 class="text-sm font-bold text-gray-800"><i class="fa-solid fa-wand-magic-sparkles text-amber-500 mr-1.5"></i>이번 시즌 하이라이트</h4>' +
@@ -11323,7 +11344,7 @@
     var logHtml;
     var recent = d.log.slice(-8).reverse();
     if (!recent.length) {
-      logHtml = '<div class="bg-slate-50 rounded-2xl shadow-sm p-6 text-center text-sm text-gray-400">아직 이번 시즌 출전 기록이 없어요.</div>';
+      logHtml = '<div class="bg-slate-50 rounded-2xl shadow-sm p-6 text-center text-sm text-gray-400">아직 이번 시즌 경기 기록이 없어요.</div>';
     } else {
       logHtml = '<div class="bg-slate-50 rounded-2xl shadow-sm p-4"><h4 class="text-sm font-bold text-gray-800 mb-1"><i class="fa-solid fa-calendar-days text-gray-500 mr-1.5"></i>최근 경기</h4><div class="divide-y divide-gray-100">' +
         recent.map(function (r) {
@@ -11400,8 +11421,7 @@
   function shareOf(d, t) {
     return '⚽ FC 더퍼스트 ' + d.year + ' 시즌 · ' + d.name + '\n' +
       t[1] + '\n' +
-      '출전 ' + d.played + ' · 골 ' + d.goals + ' · 도움 ' + d.assists + ' · M.O.M ' + d.mom + '\n' +
-      '출석 ' + (d.me.playedCount || 0) + '/' + (d.me.totalGames || 0) + ' (' + (d.me.rate || 0) + '%)';
+      '출석 ' + (d.me.playedCount || 0) + '/' + (d.me.totalGames || 0) + ' (' + (d.me.rate || 0) + '%) · 골 ' + d.goals + ' · 도움 ' + d.assists + ' · M.O.M ' + d.mom;
   }
   function shareText() {
     if (!lastShare) return;
@@ -18197,7 +18217,7 @@
           '<h4 class="text-sm font-bold text-gray-800"><i class="fa-solid fa-chart-simple text-red-500 mr-1.5"></i>이번 시즌</h4>' +
           '<div class="grid grid-cols-4 gap-1.5">' +
             tile((p.playedCount || 0) + '회', '출석') +
-            tile(mine.length + '경기', '출전') +
+            tile((p.rate || 0) + '%', '참석률') +
             tile(G, '득점', 'text-orange-600') +
             tile(A, '도움', 'text-sky-600') +
             tile(MOM, 'M.O.M', 'text-violet-600') +
@@ -18260,7 +18280,7 @@
               '<p class="text-[11px] text-gray-400">' + fmtMatchDate(m.date) + (m.kind === '번개' ? ' · <i class="fa-solid fa-bolt"></i> 번개' : '') + (m.external ? ' · 대외전' : '') + '</p>' +
               '<p class="text-sm font-bold truncate"><span class="' + tone(m.team1).text + '">' + esc(m.team1) + '</span> <span class="text-gray-900 font-extrabold tabular-nums">' + m.score1 + '<span class="text-gray-400 font-bold mx-1">:</span>' + m.score2 + '</span> <span class="' + tone(m.team2).text + '">' + esc(m.team2) + '</span></p></div>' +
               '<div class="flex items-center gap-1 flex-shrink-0">' + chips + rb + '</div></div>';
-          }).join('') + '</div>' : '<p class="text-xs text-gray-400 text-center py-3">이번 시즌 출전 기록이 없어요.</p>') + '</div>';
+          }).join('') + '</div>' : '<p class="text-xs text-gray-400 text-center py-3">이번 시즌 경기 기록이 없어요.</p>') + '</div>';
 
         body.innerHTML = head + season + team + chem + logHtml;
       }
@@ -20438,7 +20458,7 @@
             '<div id="fc-account-slot"></div>' +
             '<button type="button" id="fc-account-close" aria-label="닫기"><i class="fa-solid fa-xmark"></i></button></div>' +
           '<div id="fc-account-menu">' +
-            '<button type="button" data-acc="record"><i class="fa-solid fa-chart-line"></i><b>내 기록</b><span>출전·골·도움·활동량</span></button>' +
+            '<button type="button" data-acc="record"><i class="fa-solid fa-chart-line"></i><b>내 기록</b><span>출석·골·도움·활동량</span></button>' +
             '<button type="button" data-acc="settings"><i class="fa-solid fa-gear"></i><b>설정</b><span>포지션·연락처·생년월일·PIN</span></button>' +
             '<button type="button" data-acc="push"><i class="fa-solid fa-bell"></i><b>알림</b><span>종류별로 켜기·끄기</span></button>' +
             '<button type="button" data-acc="theme" class="fc-acc-theme" role="switch" aria-checked="false" aria-label="화면 모드"><span class="fc-acc-theme-txt"><i class="fa-solid fa-moon"></i><b id="fc-acc-theme-label">라이트 모드</b></span><span class="fc-switch" id="fc-acc-theme-switch" aria-hidden="true"></span></button>' +
