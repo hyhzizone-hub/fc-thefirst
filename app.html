@@ -1526,7 +1526,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.24';
+    var FC_BUILD = 'rev.25';
     window.FC_BUILD = FC_BUILD;
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
@@ -9200,18 +9200,20 @@
         cmMenu.innerHTML =
           '<button type="button" data-act="paste" style="padding:9px 14px;font-size:13px;font-weight:700;border-radius:9px;background:transparent;color:#fff;">붙여넣기</button>' +
           '<button type="button" data-act="copy" style="padding:9px 14px;font-size:13px;font-weight:700;border-radius:9px;background:transparent;color:#fff;">복사</button>' +
-          '<button type="button" data-act="all" style="padding:9px 14px;font-size:13px;font-weight:700;border-radius:9px;background:transparent;color:#fff;">전체 선택</button>';
+          '<button type="button" data-act="all" style="padding:9px 14px;font-size:13px;font-weight:700;border-radius:9px;background:transparent;color:#fff;">전체 선택</button>' +
+          '<button type="button" data-act="del" style="padding:9px 14px;font-size:13px;font-weight:700;border-radius:9px;background:transparent;color:#fda4af;">삭제</button>';
         document.body.appendChild(cmMenu);
         function cmHideMenu() { cmMenu.style.display = 'none'; }
-        function cmShowMenu(kind, rect, text) {
+        function cmShowMenu(kind, rect, text, delId) {
           cmClipState = {
-            kind: kind, text: text || '',
+            kind: kind, text: text || '', delId: delId || 0,
             selStart: inp.selectionStart, selEnd: inp.selectionEnd
           };
           var btns = cmMenu.querySelectorAll('button');
           btns[0].style.display = kind === 'input' ? '' : 'none';            // 붙여넣기
-          btns[1].style.display = (kind === 'bubble' || inp.value) ? '' : 'none'; // 복사
+          btns[1].style.display = (kind === 'bubble' && text) || (kind === 'input' && inp.value) ? '' : 'none'; // 복사
           btns[2].style.display = (kind === 'input' && inp.value) ? '' : 'none';  // 전체 선택
+          btns[3].style.display = delId ? '' : 'none';                        // 삭제 (내 글·운영진)
           cmMenu.style.display = 'flex';
           var mw = cmMenu.offsetWidth, mh = cmMenu.offsetHeight;
           var left = Math.max(8, Math.min(rect.left, window.innerWidth - mw - 8));
@@ -9224,12 +9226,13 @@
         function cmShowBubbleMenu(b) {
           if (!b) return;
           var id = Number(String(b.id || '').slice(5));
-          var c = (cmList[team()] || []).find(function (x) { return x.id === id; });
+          var c = items(team()).find(function (x) { return x.id === id; });
           var sel = window.getSelection && window.getSelection();
           var selText = (sel && !sel.isCollapsed && b.contains(sel.anchorNode)) ? String(sel.toString() || '') : '';
           var bubbleText = selText || (c ? c.text : '');
-          if (!bubbleText) return;
-          cmShowMenu('bubble', b.getBoundingClientRect(), bubbleText);
+          var canDel = c && !c.pending && !isPast(team()) && (c.mine || (currentUser && currentUser.isAdmin));
+          if (!bubbleText && !canDel) return;
+          cmShowMenu('bubble', b.getBoundingClientRect(), bubbleText, canDel ? id : 0);
         }
         // 껍데기 화면(부모)에 복사 내용 읽기·쓰기를 부탁하는 길 (안쪽 화면에서 막힐 때)
         function cmBridge(type, text) {
@@ -9299,7 +9302,9 @@
           if (!btn || !cmClipState) return;
           var act = btn.getAttribute('data-act'), st = cmClipState;
           cmHideMenu();
-          if (act === 'paste') {
+          if (act === 'del') {
+            if (st.delId) window.fmCommentDelete(st.delId);
+          } else if (act === 'paste') {
             cmReadClipboard().then(function (text) {
               if (!text) { showToast('복사한 내용이 없어요.'); inp.focus(); return; }
               cmInsertPaste(text);
@@ -9497,18 +9502,26 @@
       }
       function shortText(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n) + '…' : s; }
 
-      function cmActsInner(c, past, canDel) {
-        return (c.unread ? '<span class="font-extrabold text-amber-500" title="아직 안 읽은 사람">' + c.unread + '</span>' : '') +
-          (c.pending ? '<span>보내는 중…</span>' : '<span>' + hm(c.at) + '</span>' +
-          '<button type="button" onclick="fmCmLike(' + c.id + ')" class="' + (c.liked ? 'text-rose-500 font-bold' : '') + '"><i class="' + (c.liked ? 'fa-solid' : 'fa-regular') + ' fa-thumbs-up mr-0.5"></i>' + (c.likes ? c.likes : '공감') + '</button>' +
-          (c.likes ? '<button type="button" onclick="fmCmWho(' + c.id + ')" class="underline">누가</button>' : '') +
-          (past ? '' : '<button type="button" onclick="fmCmReply(' + c.id + ')"><i class="fa-solid fa-reply mr-0.5"></i>답글</button>') +
-          (!past && (c.mine || canDel) ? '<button type="button" onclick="fmCommentDelete(' + c.id + ')" class="hover:text-rose-500">삭제</button>' : ''));
+      // 말풍선 측면 표시: 안 읽은 수(위)와 시간(아래, 말풍선 아래 높이에 맞춤)
+      function cmMetaInner(c) {
+        return (c.unread ? '<span class="font-extrabold text-amber-500 leading-none" title="아직 안 읽은 사람">' + c.unread + '</span>' : '') +
+          '<span class="leading-none">' + (c.pending ? '보내는 중…' : hm(c.at)) + '</span>';
       }
-      // 공감 한 글의 버튼 줄만 바로 바꿈 (대화 전체를 다시 그리지 않음)
+      // 공감 수가 있을 때만 말풍선 아래 모서리에 작은 배지 (누르면 공감한 사람 표시)
+      function cmLikeBadge(c) {
+        if (!c.likes) return '';
+        return '<button type="button" onclick="fmCmWho(' + c.id + ')" title="공감한 사람" ' +
+          'class="absolute z-10 inline-flex items-center bg-white border border-gray-200 shadow-sm rounded-full px-1.5 py-px text-[10px] leading-4 ' +
+          (c.liked ? 'text-rose-500 font-bold' : 'text-gray-500') + '" ' +
+          'style="bottom:-9px;' + (c.mine ? 'left:8px' : 'right:8px') + '">' +
+          '<i class="fa-solid fa-thumbs-up" style="margin-right:2px"></i>' + c.likes + '</button>';
+      }
+      // 공감 한 글의 배지만 바로 바꿈 (대화 전체를 다시 그리지 않음)
       function cmPaintActs(c) {
-        var el = document.getElementById('cm-acts-' + c.id);
-        if (el) el.innerHTML = cmActsInner(c, isPast(team()), !!(currentUser && currentUser.isAdmin));
+        var el = document.getElementById('cm-like-' + c.id);
+        if (el) el.innerHTML = cmLikeBadge(c);
+        var row = document.getElementById('cm-row-' + c.id);
+        if (row) row.classList.toggle('pb-2', !!c.likes);   // 배지가 다음 글과 겹치지 않게
         lastSig = '';   // 다음 전체 그리기 때 최신 상태로 맞추게 표시 초기화
       }
       function paintSheet(toBottom) {
@@ -9559,12 +9572,15 @@
           var photo = c.image
             ? '<img src="' + esc(c.image) + '" alt="사진" loading="lazy" onclick="fmCmPhotoOpen(this.src)" class="block max-w-full w-56 rounded-xl mb-1 cursor-pointer" style="max-height:280px;object-fit:cover">'
             : (c.imageGone ? '<span class="block text-[11px] rounded-md px-2 py-1 mb-1 ' + (c.mine ? 'bg-white/20 text-rose-50' : 'bg-gray-100 text-gray-400') + '"><i class="fa-regular fa-image mr-1"></i>사진은 월요일에 지워졌어요</span>' : '');
-          var bubble = '<div id="cm-m-' + c.id + '" class="inline-block max-w-[80%] rounded-2xl px-3 py-2 text-sm break-words whitespace-pre-wrap text-left ' +
-              (c.mine ? 'bg-rose-500 text-white rounded-br-md' : 'bg-white text-gray-800 rounded-bl-md shadow-sm') + '">' + quote + board + photo + withMentions(c.text) + '</div>';
-          var acts = '<div id="cm-acts-' + c.id + '" class="flex items-center gap-2 text-[10px] text-gray-400 mt-0.5 ' + (c.mine ? 'justify-end' : '') + '">' + cmActsInner(c, past, canDel) + '</div>';
-          html += '<div class="' + (cont ? 'pt-0.5' : 'pt-2') + ' ' + (c.mine ? 'text-right' : '') + '">' +
+          var bubble = '<div id="cm-m-' + c.id + '" class="relative min-w-0 max-w-[80%] rounded-2xl px-3 py-2 text-sm break-words whitespace-pre-wrap text-left ' +
+              (c.mine ? 'bg-rose-500 text-white rounded-br-md' : 'bg-white text-gray-800 rounded-bl-md shadow-sm') + '">' + quote + board + photo + withMentions(c.text) +
+              '<span id="cm-like-' + c.id + '">' + cmLikeBadge(c) + '</span></div>';
+          var meta = '<div class="shrink-0 flex flex-col justify-end text-[10px] text-gray-400 whitespace-nowrap" style="gap:2px;' +
+              (c.mine ? 'align-items:flex-end' : 'align-items:flex-start') + '">' + cmMetaInner(c) + '</div>';
+          html += '<div id="cm-row-' + c.id + '" class="' + (cont ? 'pt-0.5' : 'pt-2') + (c.likes ? ' pb-2' : '') + '">' +
             (!c.mine && !cont ? '<p class="text-[11px] font-bold text-gray-600 mb-0.5 ml-1">' + esc(c.name) + '</p>' : '') +
-            bubble + acts + '</div>';
+            '<div class="flex items-end gap-1' + (c.mine ? ' justify-end' : '') + '">' +
+            (c.mine ? meta + bubble : bubble + meta) + '</div></div>';
         });
         listEl.innerHTML = html;
         if (toBottom || nearBottom) listEl.scrollTop = listEl.scrollHeight;
