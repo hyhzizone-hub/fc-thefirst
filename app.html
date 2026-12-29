@@ -1541,7 +1541,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.40';
+    var FC_BUILD = 'rev.41';
     window.FC_BUILD = FC_BUILD;
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
     // rev.37은 손을 뗄 때 막았는데, 실제 스크롤 때는 브라우저가 스크롤을
@@ -7966,8 +7966,29 @@
 
 
     // ===== 회비 납부 (운영진 전용) =====
-    var feeData = null, feeFilter = 'ALL', feeBusy = false;
+    var feeData = null, feeFilter = 'ALL', feeBusy = false, feeOpenId = 0;
     function feeWon(n) { return (Number(n) || 0).toLocaleString('ko-KR') + '원'; }
+    function feeToday() {
+      var d = new Date();
+      var m = String(d.getMonth() + 1), day = String(d.getDate());
+      return d.getFullYear() + '-' + (m.length < 2 ? '0' + m : m) + '-' +
+        (day.length < 2 ? '0' + day : day);
+    }
+    // 다시 그릴 때 보던 스크롤 위치를 유지한다.
+    function feeCaptureScroll(el) {
+      var st = { win: window.scrollY || 0, els: [] };
+      var n = el;
+      while (n && n !== document.body) {
+        if (n.scrollTop) st.els.push([n, n.scrollTop]);
+        n = n.parentElement;
+      }
+      return st;
+    }
+    function feeRestoreScroll(st) {
+      if (!st) return;
+      st.els.forEach(function (pair) { pair[0].scrollTop = pair[1]; });
+      if (window.scrollY !== st.win) window.scrollTo(0, st.win);
+    }
     function feeAdminLoad() {
       if (!isAdminUser()) return;
       google.script.run
@@ -7987,10 +8008,38 @@
       if (st === '일부 납부') return 'text-amber-700 bg-amber-100';
       return 'text-rose-700 bg-rose-100';
     }
+    // 이름 줄 바로 아래에서 여는 입력 칸. 아직 입력 안 한 회원은
+    // 납부 금액 18만 원·오늘 날짜가 기본값으로 채워진다.
+    function feeFormHtml(x) {
+      var paidVal = x.saved ? (x.paid || '') : (feeData.target || 180000);
+      var dateVal = x.date || feeToday();
+      return '<div id="fee-form" class="space-y-2 p-3 mb-2 bg-gray-50 border rounded-xl">' +
+        '<div class="flex items-center justify-between">' +
+          '<span class="text-sm font-bold text-gray-800">' + esc(x.label) + '</span>' +
+          '<button type="button" onclick="feeCloseForm()" class="text-xs text-gray-400 font-bold px-2 py-1">닫기</button>' +
+        '</div>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+          '<div><label class="text-[11px] font-semibold text-gray-600">납부 금액 (원)</label>' +
+          '<input id="fee-paid" type="number" inputmode="numeric" min="0" step="1000" value="' + paidVal + '" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white"></div>' +
+          '<div><label class="text-[11px] font-semibold text-gray-600">목표 금액 (원)</label>' +
+          '<input id="fee-target" type="number" inputmode="numeric" min="0" step="1000" value="' + (x.target || feeData.target) + '" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white"></div>' +
+        '</div>' +
+        '<label class="flex items-center gap-2 text-sm font-semibold text-gray-700 py-1">' +
+        '<input id="fee-exempt" type="checkbox"' + (x.exempt ? ' checked' : '') + ' class="w-4 h-4"> 면제 (운영진은 기본 면제예요)</label>' +
+        '<div><label class="text-[11px] font-semibold text-gray-600">납부 날짜</label>' +
+        '<input id="fee-date" type="date" value="' + dateVal + '" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white"></div>' +
+        '<button type="button" id="fee-save-btn" onclick="feeSave()" class="w-full py-2.5 rounded-xl text-sm font-bold bg-slate-900 text-white transition disabled:opacity-50">저장</button>' +
+        '<p class="text-[11px] text-gray-400">특이사항이 있는 회원은 목표 금액을 바꿔 두면 돼요. 0원이면 미납, 목표 미만이면 일부 납부로 보여요.</p>' +
+      '</div>';
+    }
     function feeRender() {
       var el = document.getElementById('fee-admin-body');
       if (!el || !feeData) return;
-      var list = feeData.list || [];
+      var scrollSt = feeCaptureScroll(el);
+      var list = (feeData.list || []).slice().sort(function (a, b) {
+        return String(a.name || a.label).localeCompare(String(b.name || b.label), 'ko') ||
+          a.memberId - b.memberId;
+      });
       var pct = feeData.targetSum > 0
         ? Math.min(100, Math.round(feeData.paidSum / feeData.targetSum * 100)) : 0;
       var shown = list.filter(function (x) {
@@ -8002,9 +8051,6 @@
         return '<button type="button" onclick="feeSetFilter(\'' + k + '\')" class="flex-1 py-2 rounded-lg text-xs font-bold transition ' +
           (feeFilter === k ? 'bg-slate-900 text-white' : 'border border-gray-200 text-gray-500') + '">' + label + '</button>';
       };
-      var opts = list.map(function (x) {
-        return '<option value="' + x.memberId + '">' + esc(x.label) + '</option>';
-      }).join('');
       el.innerHTML =
         '<div class="text-xs text-gray-500">납부 ' + feeData.paidCount + '명 · 일부 납부 ' +
           feeData.partCount + '명 · 미납 ' + feeData.unpaidCount + '명 · 면제 ' +
@@ -8012,66 +8058,49 @@
         '<div class="h-2 rounded-full bg-gray-100 overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:' + pct + '%"></div></div>' +
         '<div class="text-[11px] text-gray-400">' + feeWon(feeData.paidSum) + ' / ' + feeWon(feeData.targetSum) + '</div>' +
         '<div class="flex gap-2">' + btn('ALL', '전체') + btn('PAID', '납부') + btn('UNPAID', '미납') + '</div>' +
-        '<div id="fee-form" class="hidden space-y-2 p-3 bg-gray-50 border rounded-xl">' +
-          '<div><label class="text-[11px] font-semibold text-gray-600">회원</label>' +
-          '<select id="fee-member" onchange="feeFillForm()" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white">' + opts + '</select></div>' +
-          '<div class="grid grid-cols-2 gap-2">' +
-            '<div><label class="text-[11px] font-semibold text-gray-600">납부 금액 (원)</label>' +
-            '<input id="fee-paid" type="number" inputmode="numeric" min="0" step="1000" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white"></div>' +
-            '<div><label class="text-[11px] font-semibold text-gray-600">목표 금액 (원)</label>' +
-            '<input id="fee-target" type="number" inputmode="numeric" min="0" step="1000" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white"></div>' +
-          '</div>' +
-          '<label class="flex items-center gap-2 text-sm font-semibold text-gray-700 py-1">' +
-          '<input id="fee-exempt" type="checkbox" class="w-4 h-4"> 면제 (운영진은 기본 면제예요)</label>' +
-          '<div><label class="text-[11px] font-semibold text-gray-600">납부 날짜</label>' +
-          '<input id="fee-date" type="date" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white"></div>' +
-          '<button type="button" id="fee-save-btn" onclick="feeSave()" class="w-full py-2.5 rounded-xl text-sm font-bold bg-slate-900 text-white transition disabled:opacity-50">저장</button>' +
-          '<p class="text-[11px] text-gray-400">특이사항이 있는 회원은 목표 금액을 바꿔 두면 돼요. 0원이면 미납, 목표 미만이면 일부 납부로 보여요.</p>' +
-        '</div>' +
         '<div class="divide-y divide-gray-100">' +
         (shown.length ? shown.map(function (x) {
-          return '<button type="button" onclick="feePick(' + x.memberId + ')" class="w-full flex items-center justify-between gap-2 py-2.5 text-left">' +
+          return '<div id="fee-row-' + x.memberId + '">' +
+            '<button type="button" onclick="feePick(' + x.memberId + ')" class="w-full flex items-center justify-between gap-2 py-2.5 text-left">' +
             '<span class="min-w-0"><span class="block text-sm font-semibold text-gray-800 truncate">' + esc(x.label) +
             ' <span class="text-[11px] font-normal text-gray-400">' + esc(x.team) + '</span></span>' +
             '<span class="block text-[11px] text-gray-400">' +
             (x.status === '면제' ? '회비 면제' : feeWon(x.paid) + ' / ' + feeWon(x.target)) +
             (x.date ? ' · ' + esc(x.date.slice(5).replace('-', '월 ')) + '일' : '') + '</span></span>' +
-            '<span class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full ' + feeStatusCls(x.status) + '">' + x.status + '</span></button>';
+            '<span class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full ' + feeStatusCls(x.status) + '">' + x.status + '</span></button>' +
+            (feeOpenId === x.memberId ? feeFormHtml(x) : '') +
+            '</div>';
         }).join('') : '<p class="text-xs text-gray-400 text-center py-4">해당하는 회원이 없어요.</p>') +
         '</div>' +
         '<div class="grid grid-cols-2 gap-2 pt-1">' +
           '<button type="button" id="fee-remind-btn" onclick="feeRemind()" class="py-2.5 rounded-xl text-sm font-bold border border-gray-300 text-gray-700 transition disabled:opacity-50">미납자 알림 보내기</button>' +
           '<button type="button" onclick="feeOpenForm()" class="py-2.5 rounded-xl text-sm font-bold bg-slate-900 text-white transition">납부 표시하기</button>' +
         '</div>';
+      feeRestoreScroll(scrollSt);
+      requestAnimationFrame(function () { feeRestoreScroll(scrollSt); });
     }
-    function feeOpenForm() {
-      var f = document.getElementById('fee-form');
-      if (!f) return;
-      f.classList.remove('hidden');
-      feeFillForm();
-      f.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    // 이름을 누르면 그 자리에서 입력 칸이 열린다. 다시 누르면 닫힌다.
     function feePick(memberId) {
-      feeOpenForm();
-      var sel = document.getElementById('fee-member');
-      if (sel) { sel.value = String(memberId); feeFillForm(); }
+      feeOpenId = (feeOpenId === memberId) ? 0 : memberId;
+      feeRender();
     }
-    function feeFillForm() {
+    function feeCloseForm() { feeOpenId = 0; feeRender(); }
+    function feeOpenForm() {
       if (!feeData) return;
-      var sel = document.getElementById('fee-member');
-      if (!sel) return;
-      var x = (feeData.list || []).filter(function (m) {
-        return String(m.memberId) === String(sel.value);
-      })[0];
+      var list = feeData.list || [];
+      var x = list.filter(function (m) {
+        return m.status === '미납' || m.status === '일부 납부';
+      })[0] || list[0];
       if (!x) return;
-      document.getElementById('fee-paid').value = x.paid || '';
-      document.getElementById('fee-target').value = x.target || feeData.target;
-      document.getElementById('fee-date').value = x.date || '';
-      document.getElementById('fee-exempt').checked = !!x.exempt;
+      feeFilter = 'ALL';
+      feeOpenId = x.memberId;
+      feeRender();
+      var row = document.getElementById('fee-row-' + x.memberId);
+      if (row) row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     function feeSave() {
       if (feeBusy || !isAdminUser()) return;
-      var memberId = Number(document.getElementById('fee-member').value) || 0;
+      var memberId = feeOpenId;
       var paid = Math.floor(Number(document.getElementById('fee-paid').value) || 0);
       var target = Math.floor(Number(document.getElementById('fee-target').value) || 0);
       var date = document.getElementById('fee-date').value || '';
