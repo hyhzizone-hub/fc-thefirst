@@ -1541,7 +1541,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.41';
+    var FC_BUILD = 'rev.42';
     window.FC_BUILD = FC_BUILD;
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
     // rev.37은 손을 뗄 때 막았는데, 실제 스크롤 때는 브라우저가 스크롤을
@@ -8028,7 +8028,7 @@
         '<input id="fee-exempt" type="checkbox"' + (x.exempt ? ' checked' : '') + ' class="w-4 h-4"> 면제 (운영진은 기본 면제예요)</label>' +
         '<div><label class="text-[11px] font-semibold text-gray-600">납부 날짜</label>' +
         '<input id="fee-date" type="date" value="' + dateVal + '" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white"></div>' +
-        '<button type="button" id="fee-save-btn" onclick="feeSave()" class="w-full py-2.5 rounded-xl text-sm font-bold bg-slate-900 text-white transition disabled:opacity-50">저장</button>' +
+        '<button type="button" id="fee-save-btn" onclick="feeSave()" class="w-full py-2.5 rounded-xl text-sm font-bold bg-gray-900 text-white transition disabled:opacity-50">저장</button>' +
         '<p class="text-[11px] text-gray-400">특이사항이 있는 회원은 목표 금액을 바꿔 두면 돼요. 0원이면 미납, 목표 미만이면 일부 납부로 보여요.</p>' +
       '</div>';
     }
@@ -8049,7 +8049,7 @@
       });
       var btn = function (k, label) {
         return '<button type="button" onclick="feeSetFilter(\'' + k + '\')" class="flex-1 py-2 rounded-lg text-xs font-bold transition ' +
-          (feeFilter === k ? 'bg-slate-900 text-white' : 'border border-gray-200 text-gray-500') + '">' + label + '</button>';
+          (feeFilter === k ? 'bg-gray-900 text-white' : 'border border-gray-200 text-gray-500') + '">' + label + '</button>';
       };
       el.innerHTML =
         '<div class="text-xs text-gray-500">납부 ' + feeData.paidCount + '명 · 일부 납부 ' +
@@ -8074,7 +8074,7 @@
         '</div>' +
         '<div class="grid grid-cols-2 gap-2 pt-1">' +
           '<button type="button" id="fee-remind-btn" onclick="feeRemind()" class="py-2.5 rounded-xl text-sm font-bold border border-gray-300 text-gray-700 transition disabled:opacity-50">미납자 알림 보내기</button>' +
-          '<button type="button" onclick="feeOpenForm()" class="py-2.5 rounded-xl text-sm font-bold bg-slate-900 text-white transition">납부 표시하기</button>' +
+          '<button type="button" onclick="feeOpenForm()" class="py-2.5 rounded-xl text-sm font-bold bg-gray-900 text-white transition">납부 표시하기</button>' +
         '</div>';
       feeRestoreScroll(scrollSt);
       requestAnimationFrame(function () { feeRestoreScroll(scrollSt); });
