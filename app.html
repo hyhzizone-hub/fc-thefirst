@@ -169,6 +169,8 @@
       -webkit-touch-callout: default !important;
     }
     #cm-input { touch-action: auto; }
+    /* 선택 칸을 누른 채 스크롤할 때 목록이 뜨지 않게 세로 스크롤을 먼저 허용 */
+    select { touch-action: pan-y; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .nav-tab.active {
@@ -1526,8 +1528,48 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.36';
+    var FC_BUILD = 'rev.37';
     window.FC_BUILD = FC_BUILD;
+    // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 손을 뗄 때 이름 목록이
+    // 떠 버렸다. 손가락이 8px 넘게 움직인 뒤에는 그 선택 칸이 열리지 않게
+    // 막고, 가만히 눌렀을 때만 평소대로 열린다. 모든 화면의 선택 칸 공통.
+    (function () {
+      var start = null, moved = false, suppressEl = null, suppressUntil = 0;
+      function selOf(e) {
+        var t = e.target;
+        return (t && t.closest) ? t.closest('select') : null;
+      }
+      document.addEventListener('touchstart', function (e) {
+        var s = selOf(e);
+        if (!s || e.touches.length !== 1) { start = null; return; }
+        var t = e.touches[0];
+        start = { el: s, x: t.clientX, y: t.clientY };
+        moved = false;
+      }, { passive: true, capture: true });
+      document.addEventListener('touchmove', function (e) {
+        if (!start || !e.touches.length) return;
+        var t = e.touches[0];
+        if (Math.abs(t.clientY - start.y) > 8 || Math.abs(t.clientX - start.x) > 8) moved = true;
+      }, { passive: true, capture: true });
+      document.addEventListener('touchend', function (e) {
+        if (start && moved) {
+          suppressEl = start.el;
+          suppressUntil = Date.now() + 700;
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        start = null;
+      }, { passive: false, capture: true });
+      document.addEventListener('touchcancel', function () { start = null; }, { passive: true, capture: true });
+      document.addEventListener('click', function (e) {
+        var s = selOf(e);
+        if (s && s === suppressEl && Date.now() < suppressUntil) {
+          e.preventDefault();
+          e.stopPropagation();
+          suppressEl = null;
+        }
+      }, { capture: true });
+    })();
     // 처음 열 때: 홈에 꼭 필요한 명단·일정·공지와 홈 칸 자료를 먼저 받아 불러오기 화면을 걷는다.
     // 기록·통계·전술은 홈이 열린 뒤(홈이 늦으면 늦어도 3초 뒤) 뒤에서 함께 받아
     // 각 메뉴를 열 때 바로 보이게 한다. 홈 자료가 너무 오래 걸리면 제한 시간 뒤
