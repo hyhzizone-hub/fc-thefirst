@@ -1541,7 +1541,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.42';
+    var FC_BUILD = 'rev.43';
     window.FC_BUILD = FC_BUILD;
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
     // rev.37은 손을 뗄 때 막았는데, 실제 스크롤 때는 브라우저가 스크롤을
@@ -8072,9 +8072,8 @@
             '</div>';
         }).join('') : '<p class="text-xs text-gray-400 text-center py-4">해당하는 회원이 없어요.</p>') +
         '</div>' +
-        '<div class="grid grid-cols-2 gap-2 pt-1">' +
-          '<button type="button" id="fee-remind-btn" onclick="feeRemind()" class="py-2.5 rounded-xl text-sm font-bold border border-gray-300 text-gray-700 transition disabled:opacity-50">미납자 알림 보내기</button>' +
-          '<button type="button" onclick="feeOpenForm()" class="py-2.5 rounded-xl text-sm font-bold bg-gray-900 text-white transition">납부 표시하기</button>' +
+        '<div class="pt-1">' +
+          '<button type="button" id="fee-remind-btn" onclick="feeRemind()" class="w-full py-2.5 rounded-xl text-sm font-bold border border-gray-300 text-gray-700 transition disabled:opacity-50">미납자 알림 보내기</button>' +
         '</div>';
       feeRestoreScroll(scrollSt);
       requestAnimationFrame(function () { feeRestoreScroll(scrollSt); });
@@ -8085,19 +8084,6 @@
       feeRender();
     }
     function feeCloseForm() { feeOpenId = 0; feeRender(); }
-    function feeOpenForm() {
-      if (!feeData) return;
-      var list = feeData.list || [];
-      var x = list.filter(function (m) {
-        return m.status === '미납' || m.status === '일부 납부';
-      })[0] || list[0];
-      if (!x) return;
-      feeFilter = 'ALL';
-      feeOpenId = x.memberId;
-      feeRender();
-      var row = document.getElementById('fee-row-' + x.memberId);
-      if (row) row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
     function feeSave() {
       if (feeBusy || !isAdminUser()) return;
       var memberId = feeOpenId;
