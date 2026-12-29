@@ -1528,39 +1528,86 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.37';
+    var FC_BUILD = 'rev.38';
     window.FC_BUILD = FC_BUILD;
-    // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 손을 뗄 때 이름 목록이
-    // 떠 버렸다. 손가락이 8px 넘게 움직인 뒤에는 그 선택 칸이 열리지 않게
-    // 막고, 가만히 눌렀을 때만 평소대로 열린다. 모든 화면의 선택 칸 공통.
+    // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
+    // rev.37은 손을 뗄 때 막았는데, 실제 스크롤 때는 브라우저가 스크롤을
+    // 가져가며 손 뗌 대신 취소 신호를 보내 가드를 비껴갔다. 그래서 이제는
+    // 누름 자체를 가로채, 가만히 눌렀을 때만 목록을 직접 열고 스크롤했으면
+    // 뒤따르는 누름까지 막는다. 목록을 직접 여는 기능이 없는 기기(아이폰
+    // 등)에서는 가로채지 않고 평소대로 둔다. 모든 화면의 선택 칸 공통.
     (function () {
-      var start = null, moved = false, suppressEl = null, suppressUntil = 0;
+      var canOpen = !!(window.HTMLSelectElement &&
+        window.HTMLSelectElement.prototype &&
+        window.HTMLSelectElement.prototype.showPicker);
+      var press = null, suppressEl = null, suppressUntil = 0;
       function selOf(e) {
         var t = e.target;
         return (t && t.closest) ? t.closest('select') : null;
       }
+      function suppress(el) {
+        suppressEl = el;
+        suppressUntil = Date.now() + 800;
+      }
+      if (canOpen && window.PointerEvent) {
+        document.addEventListener('pointerdown', function (e) {
+          if (e.pointerType === 'mouse' || !e.isPrimary) return;
+          var s = selOf(e);
+          if (!s || s.disabled) return;
+          press = { el: s, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+          // 기본 열림을 막아 두고, 가만히 눌렀을 때만 아래에서 직접 연다.
+          // 세로 스크롤은 touch-action: pan-y 라 그대로 먹는다.
+          e.preventDefault();
+        }, { passive: false, capture: true });
+        document.addEventListener('pointermove', function (e) {
+          if (!press || e.pointerId !== press.id) return;
+          if (Math.abs(e.clientY - press.y) > 10 || Math.abs(e.clientX - press.x) > 10) press.moved = true;
+        }, { passive: true, capture: true });
+        document.addEventListener('pointerup', function (e) {
+          if (!press || e.pointerId !== press.id) return;
+          var p = press;
+          press = null;
+          suppress(p.el);
+          if (p.moved) return;
+          try { p.el.focus({ preventScroll: true }); } catch (err) { try { p.el.focus(); } catch (err2) {} }
+          try {
+            p.el.showPicker();
+          } catch (err) {
+            // 직접 열기가 안 되면 뒤따르는 누름으로 평소대로 열리게 풀어 준다.
+            suppressEl = null;
+          }
+        }, { passive: true, capture: true });
+        document.addEventListener('pointercancel', function (e) {
+          if (!press || e.pointerId !== press.id) return;
+          // 스크롤을 브라우저가 가져간 경우: 뒤따르는 누름이 목록을 열지 않게 막는다.
+          suppress(press.el);
+          press = null;
+        }, { passive: true, capture: true });
+      }
+      // 손가락 신호만 오는 경우의 보완: 움직였으면 손 뗌·취소 모두 막는다.
+      var tStart = null, tMoved = false;
       document.addEventListener('touchstart', function (e) {
         var s = selOf(e);
-        if (!s || e.touches.length !== 1) { start = null; return; }
+        if (!s || e.touches.length !== 1) { tStart = null; return; }
         var t = e.touches[0];
-        start = { el: s, x: t.clientX, y: t.clientY };
-        moved = false;
+        tStart = { el: s, x: t.clientX, y: t.clientY };
+        tMoved = false;
       }, { passive: true, capture: true });
       document.addEventListener('touchmove', function (e) {
-        if (!start || !e.touches.length) return;
+        if (!tStart || !e.touches.length) return;
         var t = e.touches[0];
-        if (Math.abs(t.clientY - start.y) > 8 || Math.abs(t.clientX - start.x) > 8) moved = true;
+        if (Math.abs(t.clientY - tStart.y) > 10 || Math.abs(t.clientX - tStart.x) > 10) tMoved = true;
       }, { passive: true, capture: true });
-      document.addEventListener('touchend', function (e) {
-        if (start && moved) {
-          suppressEl = start.el;
-          suppressUntil = Date.now() + 700;
-          e.preventDefault();
+      function touchDone(e) {
+        if (tStart && tMoved) {
+          suppress(tStart.el);
+          if (e.cancelable) e.preventDefault();
           e.stopPropagation();
         }
-        start = null;
-      }, { passive: false, capture: true });
-      document.addEventListener('touchcancel', function () { start = null; }, { passive: true, capture: true });
+        tStart = null;
+      }
+      document.addEventListener('touchend', touchDone, { passive: false, capture: true });
+      document.addEventListener('touchcancel', touchDone, { passive: false, capture: true });
       document.addEventListener('click', function (e) {
         var s = selOf(e);
         if (s && s === suppressEl && Date.now() < suppressUntil) {
