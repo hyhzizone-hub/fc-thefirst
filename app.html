@@ -239,13 +239,13 @@
 <body class="bg-gray-100 text-gray-800 pb-20">
 
   <!-- 헤더 -->
-  <header class="bg-blue-900 text-white px-4 py-2 sticky top-0 z-30 shadow-md">
+  <header class="bg-blue-900 text-white p-4 sticky top-0 z-30 shadow-md">
     <div class="max-w-md mx-auto flex justify-between items-center">
-      <div class="flex flex-col">
-        <h1 onclick="goHome()" role="button" class="text-xl font-bold flex items-center gap-2 cursor-pointer select-none leading-tight">
+      <div class="flex items-end gap-1 min-w-0">
+        <h1 onclick="goHome()" role="button" class="text-xl font-bold flex items-center gap-2 cursor-pointer select-none leading-tight whitespace-nowrap">
           <i class="fa-solid fa-futbol text-amber-400"></i> FC 더퍼스트
         </h1>
-        <span id="fc-build" class="text-[10px] text-gray-400" style="margin-left:40px;line-height:12px"></span>
+        <span id="fc-build" class="text-[10px] text-gray-400 whitespace-nowrap" style="line-height:12px;padding-bottom:2px"></span>
       </div>
       <div class="flex items-center gap-2">
         <button id="auth-btn" onclick="openLoginModal()" class="text-xs bg-amber-500 hover:bg-amber-600 text-white font-semibold px-3 py-1.5 rounded-lg transition">
@@ -388,7 +388,7 @@
           </button>
           <span id="count-companion" class="fc-comp-pill hidden" title="동반 인원"></span>
         </div>
-        <div class="grid grid-cols-4 gap-1.5">
+        <div class="grid grid-cols-4 gap-1">
           <button onclick="toggleStatusFilter('참석')" id="card-attend" class="p-2.5 rounded-xl border-2 border-transparent bg-white shadow-sm text-center transition">
             <p class="text-[11px] text-green-600 font-bold flex items-center justify-center gap-1"><span class="w-2 h-2 rounded-full bg-green-500"></span>참여</p>
             <p id="count-attend" class="text-base font-extrabold text-green-600 mt-0.5">-</p>
@@ -470,10 +470,10 @@
                    class="w-full pl-9 pr-3 py-2 bg-gray-50 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
           </div>
           <!-- 운영진에게만 표시 -->
-          <button id="add-open-btn" onclick="openAddModal()" class="hidden px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow transition items-center gap-1.5 whitespace-nowrap">
+          <button id="add-open-btn" onclick="openAddModal()" class="hidden px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow transition items-center gap-1 whitespace-nowrap">
             <i class="fa-solid fa-user-plus"></i> 등록
           </button>
-          <button id="guest-open-btn" onclick="openGuestModal()" class="hidden px-3 py-2 bg-slate-600 hover:bg-slate-700 text-white text-xs font-bold rounded-lg shadow transition items-center gap-1.5 whitespace-nowrap">
+          <button id="guest-open-btn" onclick="openGuestModal()" class="hidden px-3 py-2 bg-slate-600 hover:bg-slate-700 text-white text-xs font-bold rounded-lg shadow transition items-center gap-1 whitespace-nowrap">
             <i class="fa-solid fa-user-clock"></i> 게스트
           </button>
         </div>
@@ -522,12 +522,12 @@
         </div>
 
         <!-- 전술 보드 1~4 -->
-        <div id="formation-boards" class="grid grid-cols-4 gap-1.5"></div>
+        <div id="formation-boards" class="grid grid-cols-4 gap-1"></div>
 
         <!-- 저장 상태 / [되돌리기] [저장] -->
         <div class="flex items-center justify-between gap-2 pt-2 border-t border-gray-100">
           <p id="formation-meta" class="text-[11px] text-gray-400 min-w-0 leading-snug"></p>
-          <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex items-center gap-1 shrink-0">
             <button id="formation-revert-btn" onclick="revertFormation()" class="hidden text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 font-semibold px-2.5 py-1.5 rounded-lg transition">되돌리기</button>
             <button id="formation-save-btn" onclick="saveFormationNow()" disabled class="text-xs font-bold px-3.5 py-1.5 rounded-lg transition bg-gray-200 text-gray-400">저장</button>
           </div>
@@ -536,7 +536,7 @@
 
       <!-- 안내 배너 -->
       <div id="slot-instruction" class="bg-blue-50/90 border border-blue-200 text-blue-900 text-xs px-3.5 py-2 rounded-xl flex items-center justify-between">
-        <span class="flex items-center gap-1.5">
+        <span class="flex items-center gap-1">
           <i class="fa-solid fa-circle-info text-blue-600"></i>
           <span id="instruction-text">대기석 선수를 터치하면 배치돼요. 다 정하면 [저장]을 눌러 팀원 모두에게 공유하세요.</span>
         </span>
@@ -564,7 +564,7 @@
       <!-- 참여 선수 벤치 (대기 명단): 화면 아래에 붙어 있어 경기장과 함께 보임 -->
       <div id="bench-card" class="bg-white p-4 rounded-2xl shadow-sm space-y-3">
         <div class="flex justify-between items-center">
-          <h4 class="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+          <h4 class="text-xs font-bold text-gray-800 flex items-center gap-1">
             <i class="fa-solid fa-chair text-blue-900"></i> 대기석
           </h4>
           <span class="text-[11px] text-gray-400">선수 터치 시 배치</span>
@@ -606,10 +606,10 @@
         </div>
 
         <div class="grid grid-cols-2 gap-2 pt-1">
-          <button id="random-assign-btn" onclick="runRandomAssign()" class="py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-sm font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-60">
+          <button id="random-assign-btn" onclick="runRandomAssign()" class="py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-sm font-bold transition flex items-center justify-center gap-1 disabled:opacity-60">
             <i class="fa-solid fa-dice"></i> <span id="random-assign-label">팀 배정하기</span>
           </button>
-          <button id="random-reset-btn" onclick="runRandomReset()" class="hidden py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-sm font-bold transition items-center justify-center gap-1.5 disabled:opacity-60">
+          <button id="random-reset-btn" onclick="runRandomReset()" class="hidden py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-sm font-bold transition items-center justify-center gap-1 disabled:opacity-60">
             <i class="fa-solid fa-rotate-left"></i> 초기화
           </button>
         </div>
@@ -627,7 +627,7 @@
           <select id="record-year" onchange="setRecordYear(this.value)" class="ml-1 px-2 py-1 border rounded-lg text-xs font-bold bg-white text-gray-700"></select>
         </h3>
         <!-- 운영진에게만 표시 -->
-        <button id="record-add-btn" onclick="openMatchModal()" class="hidden px-3 py-2 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-lg shadow transition items-center gap-1.5">
+        <button id="record-add-btn" onclick="openMatchModal()" class="hidden px-3 py-2 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-lg shadow transition items-center gap-1">
           <i class="fa-solid fa-plus"></i> 기록 추가
         </button>
       </div>
@@ -764,7 +764,7 @@
           <h4 class="text-sm font-bold text-gray-800 flex items-center gap-2">
             <i class="fa-solid fa-square-poll-vertical text-violet-600"></i> 투표
           </h4>
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1">
             <button type="button" onclick="plMoreLoad()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 px-2.5 py-1.5 rounded-lg transition" title="새로고침"><i class="fa-solid fa-rotate-right"></i></button>
             <button type="button" id="poll-create-btn" onclick="plOpenCreate()" class="hidden text-xs bg-violet-600 hover:bg-violet-700 text-white font-bold px-3 py-1.5 rounded-lg transition"><i class="fa-solid fa-plus mr-1"></i>투표 올리기</button>
           </div>
@@ -830,7 +830,7 @@
         </div>
 
         <div class="space-y-2">
-          <div id="ta-filters" class="flex flex-wrap gap-1.5"></div>
+          <div id="ta-filters" class="flex flex-wrap gap-1"></div>
           <div class="relative">
             <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
             <input id="ta-search" type="search" autocomplete="off" data-lpignore="true" data-form-type="other" oninput="taRenderList()"
@@ -853,7 +853,7 @@
           <h4 class="text-sm font-bold text-gray-800 flex items-center gap-2 min-w-0">
             <i class="fa-solid fa-wallet text-emerald-600"></i> <span id="fee-title" class="truncate">회비 납부</span>
           </h4>
-          <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex items-center gap-1 shrink-0">
             <span id="fee-year-slot"></span>
             <button type="button" onclick="feeAdminLoad()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 px-2.5 py-1.5 rounded-lg transition" title="새로고침"><i class="fa-solid fa-rotate-right"></i></button>
           </div>
@@ -898,7 +898,7 @@
             </div>
           </div>
 
-          <div id="dc-period-quick" class="hidden flex items-center gap-1.5 flex-wrap">
+          <div id="dc-period-quick" class="hidden flex items-center gap-1 flex-wrap">
             <span class="text-[11px] text-gray-500">기간 빠르게 입력</span>
             <button onclick="setDiscWeeks(4)" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-white border border-gray-200 text-gray-600 hover:bg-gray-100">4주</button>
           </div>
@@ -939,7 +939,7 @@
     <!-- 8. 통계 화면 (결산 / 출석 / 순위 / 전적) -->
     <div id="view-stats" class="hidden space-y-4">
       <div class="flex items-center justify-between bg-white p-3 rounded-xl shadow-sm">
-        <span class="text-xs font-bold text-gray-700 flex items-center gap-1.5">
+        <span class="text-xs font-bold text-gray-700 flex items-center gap-1">
           <i class="fa-solid fa-calendar text-blue-900"></i> 통계 기준 연도
         </span>
         <select id="select-year" onchange="changeYear(this.value)" class="text-xs font-bold bg-gray-50 border border-gray-300 rounded-lg px-3 py-1.5 focus:outline-none"></select>
@@ -953,7 +953,7 @@
         <button id="sub-team" onclick="setStatsSub('team')" class="py-2 rounded-lg transition">전적</button>
       </div>
       <!-- [순위]를 골랐을 때만: 순위 종류 -->
-      <div id="rank-chips" class="hidden grid grid-cols-4 gap-1.5 text-xs font-bold -mt-2">
+      <div id="rank-chips" class="hidden grid grid-cols-4 gap-1 text-xs font-bold -mt-2">
         <button id="sub-goal" onclick="setStatsSub('goal')" class="py-1.5 rounded-full transition whitespace-nowrap">득점</button>
         <button id="sub-assist" onclick="setStatsSub('assist')" class="py-1.5 rounded-full transition whitespace-nowrap">도움</button>
         <button id="sub-attack" onclick="setStatsSub('attack')" class="py-1.5 rounded-full transition whitespace-nowrap">공격P</button>
@@ -1265,11 +1265,11 @@
       </div>
 
       <div class="space-y-2 pt-2">
-        <button id="add-btn" onclick="submitAddPlayer()" class="w-full py-2 bg-emerald-600 text-white rounded-xl font-bold text-sm hover:bg-emerald-700 transition flex items-center justify-center gap-1.5 disabled:opacity-60">
+        <button id="add-btn" onclick="submitAddPlayer()" class="w-full py-2 bg-emerald-600 text-white rounded-xl font-bold text-sm hover:bg-emerald-700 transition flex items-center justify-center gap-1 disabled:opacity-60">
           <span id="add-btn-label">등록하기</span>
         </button>
         <!-- 수정 모드에서만 표시 -->
-        <button id="member-delete-btn" onclick="deleteMemberFromModal()" class="hidden w-full py-2 bg-rose-50 text-rose-600 border border-rose-200 rounded-xl font-bold text-sm hover:bg-rose-100 transition flex items-center justify-center gap-1.5">
+        <button id="member-delete-btn" onclick="deleteMemberFromModal()" class="hidden w-full py-2 bg-rose-50 text-rose-600 border border-rose-200 rounded-xl font-bold text-sm hover:bg-rose-100 transition flex items-center justify-center gap-1">
           <i class="fa-solid fa-trash"></i> 회원 삭제
         </button>
         <button onclick="closeAddModal()" class="w-full py-2 bg-gray-100 text-gray-600 rounded-xl text-xs hover:bg-gray-200 transition">
@@ -1367,7 +1367,7 @@
           <datalist id="gi-place-list"></datalist>
           <div id="gi-place-chips" class="hidden mt-2">
             <p class="text-[11px] text-gray-400 mb-1">최근에 쓴 장소 <span class="text-gray-300">(누르면 입력돼요)</span></p>
-            <div id="gi-place-chip-list" class="flex flex-wrap gap-1.5"></div>
+            <div id="gi-place-chip-list" class="flex flex-wrap gap-1"></div>
           </div>
         </div>
         <div>
@@ -1494,19 +1494,19 @@
       <div class="space-y-2">
         <div class="flex items-center justify-between">
           <label class="text-xs font-semibold text-gray-700"><span id="mf-players-label">참가 선수</span> <span class="text-orange-600 font-bold">(<span id="mf-count">0</span>명)</span></label>
-          <div class="flex gap-1.5">
+          <div class="flex gap-1">
             <button onclick="fillMfAttendees()" class="text-[11px] px-2 py-1 rounded-md bg-green-50 text-green-700 font-bold hover:bg-green-100">참석자로 채우기</button>
             <button onclick="clearMfPlayers()" class="text-[11px] px-2 py-1 rounded-md bg-gray-100 text-gray-600 font-bold hover:bg-gray-200">전체 해제</button>
           </div>
         </div>
-        <div id="mf-players" class="grid grid-cols-4 gap-1.5 max-h-40 overflow-y-auto p-2 bg-gray-50 rounded-xl border"></div>
+        <div id="mf-players" class="grid grid-cols-4 gap-1 max-h-40 overflow-y-auto p-2 bg-gray-50 rounded-xl border"></div>
         <p class="text-[11px] text-gray-400">'참석' 응답을 했어도 실제로 안 온 선수는 선택을 해제하세요. 여기서 선택한 선수만 출석으로 기록돼요.</p>
       </div>
 
       <!-- 쿼터별 기록 (경기 기록에서만) -->
       <div id="mf-match-quarters" class="space-y-2">
         <label class="text-xs font-semibold text-gray-700">쿼터별 기록</label>
-        <div id="mf-q-tabs" class="grid grid-cols-4 gap-1.5"></div>
+        <div id="mf-q-tabs" class="grid grid-cols-4 gap-1"></div>
         <div id="mf-q-panel" class="space-y-3 p-3 bg-orange-50/50 border border-orange-100 rounded-xl"></div>
         <p class="text-center text-sm font-bold text-gray-700">
           <span id="mf-team1-label" class="text-gray-500"></span>
@@ -1552,8 +1552,8 @@
     let currentStatusFilter = 'ALL'; // 명단 상태 필터: 'ALL' | '참석' | '불참' | '미정' | '미투표'
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
-    // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 아래 표시로 반영 확인
-    var FC_BUILD = 'rev.51';
+    // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
+    var FC_BUILD = 'rev.52';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -3171,7 +3171,7 @@
                 <p class="text-[11px] font-semibold text-white/80">${label}</p>
                 <p class="text-lg font-extrabold mt-0.5">${esc(fmtGameDate(gameInfo.date))}${gameInfo.time ? ' ' + esc(gameInfo.time) : ''}</p>
                 ${place ? `
-                  <button type="button" onclick="openMapChoice(${jsStr(place)}, ${Number(placeLat) || 0}, ${Number(placeLng) || 0})" aria-label="${esc(place)} 길찾기" class="mt-1 flex w-full items-center gap-1.5 rounded-lg px-1 py-1 -ml-1 text-left text-white transition hover:bg-white/15">
+                  <button type="button" onclick="openMapChoice(${jsStr(place)}, ${Number(placeLat) || 0}, ${Number(placeLng) || 0})" aria-label="${esc(place)} 길찾기" class="mt-1 flex w-full items-center gap-1 rounded-lg px-1 py-1 -ml-1 text-left text-white transition hover:bg-white/15">
                     <i class="fa-solid fa-location-dot shrink-0"></i>
                     <span class="min-w-0"><span class="block break-all text-sm font-bold leading-snug">${esc(place)}</span></span>
                     <i class="fa-solid fa-chevron-right ml-auto shrink-0 text-[11px] text-white/70"></i>
@@ -3730,7 +3730,7 @@
 
     function goalLineHtml(g) {
       return `
-        <div class="flex items-center gap-1.5 text-xs text-gray-700 pl-1">
+        <div class="flex items-center gap-1 text-xs text-gray-700 pl-1">
           <i class="fa-solid fa-futbol text-gray-400"></i>
           <span class="font-bold">${esc(g.scorer)}</span>${g.scorer === '자책골' && g.og ? `<span class="text-gray-400">(${esc(g.og)})</span>` : ''}
           ${g.assister ? `<span class="text-gray-400">· 도움 ${esc(g.assister)}</span>` : ''}
@@ -3758,7 +3758,7 @@
             </span>
             <span class="text-[11px] text-gray-400">점수·M.O.M 없음</span>
           </div>
-          <div class="flex flex-wrap gap-1.5">
+          <div class="flex flex-wrap gap-1">
             ${m.participants.map((n, i) => `<span class="px-2 py-1 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold">${esc(partLabel(m, i))}</span>`).join('')}
           </div>
           ${isAdmin ? `
@@ -3783,7 +3783,7 @@
       if (sides && m.quarters && m.quarters.length) {
         // 1팀(왼쪽) / 2팀(오른쪽)으로 나눠서 표시
         detailHtml = `
-          <div class="grid grid-cols-2 gap-1.5 pt-2 text-[11px] font-extrabold">
+          <div class="grid grid-cols-2 gap-1 pt-2 text-[11px] font-extrabold">
             <span class="text-left ${teamTone(m.team1).text} truncate px-2">${esc(m.team1)} 득점</span>
             <span class="text-right ${teamTone(m.team2).text} truncate px-2">${esc(m.team2)} 득점</span>
           </div>` + m.quarters.map(q => {
@@ -3796,7 +3796,7 @@
                 <span class="text-[10px] font-extrabold text-white bg-gray-800 rounded-md px-1.5 py-0.5">${q.q}Q</span>
                 <span class="text-sm font-black tabular-nums ${teamTone(m.team2).text}">${q.score2}</span>
               </div>
-              <div class="grid grid-cols-2 gap-1.5">
+              <div class="grid grid-cols-2 gap-1">
                 <div class="space-y-1 min-w-0 rounded-lg px-2 py-1.5 ${teamTone(m.team1).soft} ${L.length ? '' : 'opacity-60'}">${L.length ? L.map(g => sideGoalHtml(g, 'L', teamTone(m.team1))).join('') : '<p class="text-[11px] text-gray-300">-</p>'}</div>
                 <div class="space-y-1 min-w-0 rounded-lg px-2 py-1.5 ${teamTone(m.team2).soft} ${R.length ? '' : 'opacity-60'}">${R.length ? R.map(g => sideGoalHtml(g, 'R', teamTone(m.team2))).join('') : '<p class="text-[11px] text-gray-300 text-right">-</p>'}</div>
               </div>
@@ -3878,7 +3878,7 @@
           voteArea = `
             <p class="text-[11px] text-gray-500">뽑을 선수를 고른 뒤 맨 아래 <b>[투표 완료]</b>를 눌러주세요. (마감 전까지 변경 가능)</p>
             <p class="text-[11px] font-bold text-gray-600"><i class="fa-solid fa-crown text-amber-500 mr-1"></i>M.O.M <span class="font-normal text-gray-400">(${winOnly ? '승리 팀 선수 중 · ' : ''}본인 제외)</span></p>
-            <div class="flex flex-wrap gap-1.5">${chips}</div>
+            <div class="flex flex-wrap gap-1">${chips}</div>
             ${defPickHtml(m)}
             <div class="flex items-center justify-between gap-2 pt-1">
               <span class="text-[11px] ${anySaved ? 'text-emerald-600 font-bold' : 'text-gray-400'}">${anySaved ? '<i class="fa-solid fa-circle-check mr-1"></i>내 투표: ' + mySummary : '아직 투표하지 않았어요'}</span>
@@ -3894,7 +3894,7 @@
         momHtml = `
           <div class="rounded-xl bg-violet-50/60 border border-violet-100 p-3 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold text-violet-800 flex items-center gap-1.5">
+              <span class="text-xs font-extrabold text-violet-800 flex items-center gap-1">
                 <i class="fa-solid fa-crown text-amber-500"></i> M.O.M 투표 진행 중
               </span>
               <span class="text-[11px] text-gray-500 flex items-center gap-2">${m.voteTotal} / ${m.participants.length}명 투표
@@ -3967,7 +3967,7 @@
       const section = (title, list, style, titleStyle) => list.length ? `
         <section class="rounded-2xl p-3" style="${style}">
           <h4 class="text-[13px] font-extrabold mb-2" style="${titleStyle}">${title} <span class="font-bold opacity-70">${list.length}명</span></h4>
-          <div class="flex flex-wrap gap-1.5">${list.map(chip).join('')}</div>
+          <div class="flex flex-wrap gap-1">${list.map(chip).join('')}</div>
         </section>` : '';
       const body = hasTeam
         ? section('1팀', groups['1'], 'background:#fff1e6', 'color:#9a3412') +
@@ -4084,7 +4084,7 @@
           : (my[k] ? { name: my[k], memberId: Number(myId[k]) || 0 } : null);
         return `<div class="space-y-1 pt-1">
           <p class="text-[11px] font-bold text-gray-600"><i class="fa-solid ${icon[k]} mr-1"></i>${label[k]} <span class="font-normal text-gray-400">(${opp}팀 중)</span></p>
-          <div class="flex flex-wrap gap-1.5">${cands.map(idx => {
+          <div class="flex flex-wrap gap-1">${cands.map(idx => {
             const n = m.participants[idx], pid = Number((m.participantIds || [])[idx]) || 0;
             const saved = !!my[k] && pickSame({ name: n, memberId: pid }, my[k], myId[k]);
             const isPick = !!pick && pickSame(pick, n, pid);
@@ -4581,7 +4581,7 @@
       // 선수 이름 칸 오른쪽에 [타팀] 체크 (이름 칸은 조금 좁게)
       return `<div>
           <label class="text-[11px] text-gray-500 block truncate">${esc(tName)} GK</label>
-          <div class="flex items-center gap-1.5 mt-1">
+          <div class="flex items-center gap-1 mt-1">
             <select data-title="${esc(tName)} GK${useOther ? ' (타팀 지원)' : ''}" onchange="setQField('${f}', this.value)" class="flex-1 min-w-0 px-2 py-2 border ${useOther ? 'border-orange-300' : ''} rounded-lg text-xs bg-white">${opt}</select>${chk}
           </div>
         </div>`;
@@ -4768,7 +4768,7 @@
               : `<select data-title="${esc(tName)} 득점자" onchange="setGoalField(${x.i}, 'scorer', this.value)" class="flex-1 min-w-0 px-2 py-2 border rounded-lg text-xs bg-white">${opts(list, x.g.scorer, x.g.scorerId, '득점자')}<option value="게스트" ${x.g.scorer === '게스트' ? 'selected' : ''}>게스트 (회원 외)</option></select>
               <select data-title="${esc(tName)} 도움" onchange="setGoalField(${x.i}, 'assister', this.value)" class="flex-1 min-w-0 px-2 py-2 border rounded-lg text-xs bg-white">${opts(list, x.g.assister, x.g.assisterId, '도움 없음')}</select>`;
             return `
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1">
               <span class="text-xs text-gray-400 w-4 text-center">${n + 1}</span>
               ${pick}
               <label class="flex items-center gap-1 text-[11px] font-bold ${og ? 'text-rose-600' : 'text-gray-500'} whitespace-nowrap cursor-pointer">
@@ -5793,7 +5793,7 @@
           <span>참석자 ${randomData.total}명 · ${randomData.teamCount}팀 · ${modeLabel}</span>
           <span>${esc(randomData.createdAt)} · ${esc(randomData.createdBy)}</span>
         </div>
-        ${isAdmin ? `<button type="button" onclick="openShareModal('random')" class="w-full py-2 bg-yellow-300 hover:bg-yellow-400 text-gray-900 rounded-xl text-sm font-bold transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-comment"></i> 카톡용 팀 안내 글 만들기</button>` : ''}`;
+        ${isAdmin ? `<button type="button" onclick="openShareModal('random')" class="w-full py-2 bg-yellow-300 hover:bg-yellow-400 text-gray-900 rounded-xl text-sm font-bold transition flex items-center justify-center gap-1"><i class="fa-solid fa-comment"></i> 카톡용 팀 안내 글 만들기</button>` : ''}`;
 
       randomData.teams.forEach((team, idx) => {
         const c = RANDOM_COLORS[idx];
@@ -5805,7 +5805,7 @@
           const mine = currentUser && isMe(p.memberId, p.name);
           return `
             <div class="flex items-center justify-between px-3 py-2 rounded-lg ${mine ? 'bg-yellow-100 ring-2 ring-yellow-400' : 'bg-white'}">
-              <span class="font-bold text-sm text-gray-900 flex items-center gap-1.5">
+              <span class="font-bold text-sm text-gray-900 flex items-center gap-1">
                 ${esc(p.name)}
                 ${mine ? '<span class="text-[10px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded">나</span>' : ''}
                 ${p.guest ? GUEST_BADGE : ''}
@@ -7388,7 +7388,7 @@
           if (isAdminUser()) {
             const pi = players.indexOf(p);
             rightHtml = `
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1">
                 <button onclick="moveCompanion(${pi})" title="팀 바꾸기"
                         class="w-8 h-8 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 flex items-center justify-center transition">
                   <i class="fa-solid fa-right-left text-xs"></i>
@@ -7429,7 +7429,7 @@
                 <i class="fa-solid fa-phone text-xs"></i>
               </a>`);
           }
-          if (btns.length) rightHtml = `<div class="flex items-center gap-1.5">${btns.join('')}</div>`;
+          if (btns.length) rightHtml = `<div class="flex items-center gap-1">${btns.join('')}</div>`;
         }
 
         let subLine;
@@ -7450,7 +7450,7 @@
           <div class="flex items-center gap-3">
             <div class="fc-roster-status-dot flex items-center justify-center w-4">${statusBadge}</div>
             <div>
-              <div class="flex items-center gap-1.5 flex-wrap">
+              <div class="flex items-center gap-1 flex-wrap">
                 <span class="font-bold text-gray-900" data-member-id="${Number(p.memberId) || 0}">${esc(p.nameLabel || p.name)}</span>
                 ${isMeCard ? '<span class="text-[10px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded">나</span>' : ''}
                 ${isCompanion ? rosterCompact(teamBadge) : (isGuest ? rosterCompact(teamBadge) + GUEST_BADGE : '')}
@@ -7463,7 +7463,7 @@
               </div>`}
             </div>
           </div>
-          <div class="flex items-center gap-1.5">${rightHtml}</div>
+          <div class="flex items-center gap-1">${rightHtml}</div>
         `;
         listEl.appendChild(card);
       });
@@ -8318,7 +8318,7 @@
         return `
           <div class="p-3 rounded-xl border border-gray-200 bg-gray-50 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+              <div class="flex items-center gap-1 flex-wrap min-w-0">
                 <span class="font-bold text-gray-900">${esc(r.name)}</span>
                 <span class="text-[11px] px-1.5 py-0.5 rounded font-bold ${style.badge}">${style.icon} ${esc(r.type)}</span>
               </div>
@@ -8672,7 +8672,7 @@
               <button onclick="loadPinStatus()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 px-2.5 py-1.5 rounded-lg transition" title="새로고침"><i class="fa-solid fa-rotate-right"></i></button>
             </div>
             <p class="text-[11px] text-gray-400 leading-relaxed">PIN을 만들기 전에는 전화번호 뒷 4자리를 아는 사람이 그 계정의 PIN을 먼저 만들 수 있어요. 아래 회원들께 빨리 만들도록 안내해주세요.</p>
-            <div id="pin-unset-list" class="flex flex-wrap gap-1.5"></div>
+            <div id="pin-unset-list" class="flex flex-wrap gap-1"></div>
 
             <div class="space-y-2 p-3 bg-gray-50 border rounded-xl">
               <label class="text-[11px] font-semibold text-gray-600">PIN 초기화</label>
@@ -9474,7 +9474,7 @@
                 '<div id="cm-rooms" class="hidden absolute left-0 top-full mt-1.5 z-10 w-44 bg-white rounded-xl shadow-lg border border-gray-100 py-1"></div>' +
               '</div>' +
               '<div id="cm-week" class="relative flex-1 min-w-0 flex justify-end">' +
-                '<button type="button" id="cm-week-btn" onclick="fmCmWeeks()" class="w-full flex items-center justify-between gap-1.5 text-sm font-bold bg-gray-100 rounded-lg px-3 py-1.5 text-gray-700"></button>' +
+                '<button type="button" id="cm-week-btn" onclick="fmCmWeeks()" class="w-full flex items-center justify-between gap-1 text-sm font-bold bg-gray-100 rounded-lg px-3 py-1.5 text-gray-700"></button>' +
                 '<div id="cm-weeks" class="hidden absolute right-0 top-full mt-1.5 z-10 w-full min-w-[15rem] max-h-80 overflow-y-auto bg-white rounded-xl shadow-lg border border-gray-100 py-1"></div>' +
               '</div>' +
               '<button type="button" onclick="fmCloseChat()" class="shrink-0 w-8 h-8 text-gray-400"><i class="fa-solid fa-xmark text-lg"></i></button>' +
@@ -9482,8 +9482,8 @@
             '<div id="cm-list" class="flex-1 overflow-y-auto px-3 py-3 space-y-1"></div>' +
             '<div id="cm-foot" class="bg-white border-t border-gray-200 px-3 pt-2 pb-3 space-y-2">' +
               '<div id="cm-reply" class="hidden flex items-center gap-2 bg-gray-50 rounded-lg px-2.5 py-1.5"></div>' +
-              '<div id="cm-at" class="hidden flex gap-1.5 overflow-x-auto pb-0.5"></div>' +
-              '<div id="cm-bpick" class="hidden flex items-center gap-1.5"></div>' +
+              '<div id="cm-at" class="hidden flex gap-1 overflow-x-auto pb-0.5"></div>' +
+              '<div id="cm-bpick" class="hidden flex items-center gap-1"></div>' +
               '<div id="cm-photo" class="hidden items-center gap-2"></div>' +
               '<div class="flex items-end gap-2">' +
                 '<button type="button" id="cm-attach" onclick="fmCmAttach()" class="rounded-lg font-bold bg-gray-100 text-gray-500" style="width:38px;height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;padding:0;position:relative"></button>' +
@@ -11029,7 +11029,7 @@
     c.className = 'bg-white border border-red-200 rounded-2xl p-4 shadow-sm space-y-2';
     c.innerHTML =
       '<div class="flex items-center justify-between">' +
-        '<span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-red-600">' +
+        '<span class="inline-flex items-center gap-1 text-xs font-extrabold text-red-600">' +
           '<span class="inline-block w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>경기 진행 중 (임시저장)</span>' +
         '<span class="text-[11px] text-gray-400">' + esc(d.date || '') + (d.place ? ' · ' + esc(d.place) : '') + '</span>' +
       '</div>' +
@@ -11750,7 +11750,7 @@
   function pairHtml(title, list, icon) {
     if (!list.length) return '';
     return '<div class="pt-1"><p class="text-[11px] text-gray-500 font-semibold">' + icon + ' ' + title + '</p>' +
-      '<div class="flex flex-wrap gap-1.5 mt-1">' + list.map(function (x) {
+      '<div class="flex flex-wrap gap-1 mt-1">' + list.map(function (x) {
         return '<span class="px-2 py-1 rounded-lg bg-gray-100 text-xs font-bold text-gray-700">' + esc(x.name) + ' <span class="text-red-500">×' + x.n + '</span></span>';
       }).join('') + '</div></div>';
   }
@@ -12392,7 +12392,7 @@
         h1.textContent = '알림을 아직 안 켠 회원 (' + dis.length + '명)';
         body.appendChild(h1);
         var w1 = document.createElement('div');
-        w1.className = 'flex flex-wrap gap-1.5 mb-3';
+        w1.className = 'flex flex-wrap gap-1 mb-3';
         if (!dis.length) w1.appendChild(chip('모두 알림을 켰어요', 'bg-green-50 text-green-700'));
         dis.forEach(function (m) { w1.appendChild(chip(m.name + teamTxt(m.team), 'bg-rose-50 text-rose-700')); });
         body.appendChild(w1);
@@ -12402,7 +12402,7 @@
         h2.textContent = '알림을 켠 회원 (' + en.length + '명)';
         body.appendChild(h2);
         var w2 = document.createElement('div');
-        w2.className = 'flex flex-wrap gap-1.5';
+        w2.className = 'flex flex-wrap gap-1';
         en.forEach(function (m) { w2.appendChild(chip(m.name + (m.devices > 1 ? ' ×' + m.devices : ''), 'bg-green-50 text-green-700')); });
         body.appendChild(w2);
 
@@ -12966,7 +12966,7 @@
         '<div class="flex items-center justify-between">' +
           '<h4 class="text-sm font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-list-check text-indigo-500"></i> 운영진 할 일' +
           '<span id="tk-sum" class="text-xs font-bold text-indigo-600"></span></h4>' +
-          '<div class="flex gap-1.5">' +
+          '<div class="flex gap-1">' +
             '<button id="tk-refresh" type="button" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 px-2.5 py-1.5 rounded-lg" title="새로고침"><i class="fa-solid fa-rotate-right"></i></button>' +
             '<button id="tk-add" type="button" class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-1.5 rounded-lg"><i class="fa-solid fa-plus"></i> 추가</button>' +
           '</div>' +
@@ -13137,7 +13137,7 @@
           body.appendChild(it);
         });
         var form = document.createElement('div');
-        form.className = 'flex gap-1.5';
+        form.className = 'flex gap-1';
         // input 대신 textarea: 크롬이 로그인 칸으로 착각해 구글 계정/비밀번호 창을 띄우는 것 방지
         var inp = document.createElement('textarea');
         inp.rows = 1;
@@ -13561,7 +13561,7 @@
 
       // 헤더 오른쪽: [+ 기록 등록] [새로고침]
       var group = document.createElement('div');
-      group.className = 'flex items-center gap-1.5';
+      group.className = 'flex items-center gap-1';
       var add = document.createElement('button');
       add.type = 'button';
       add.id = 'dc-toggle-btn';
@@ -13890,7 +13890,7 @@
             '<div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">' +
               '<div class="flex items-center justify-between">' +
                 '<h4 class="text-sm font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-car-side text-sky-600"></i> 이번 주 카풀</h4>' +
-                '<div class="flex gap-1.5">' +
+                '<div class="flex gap-1">' +
                   '<button id="cp-refresh" type="button" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 px-2.5 py-1.5 rounded-lg" title="새로고침"><i class="fa-solid fa-rotate-right"></i></button>' +
                   '<button id="cp-add" type="button" class="text-xs font-bold px-3 py-1.5 rounded-lg"></button>' +
                 '</div>' +
@@ -14093,7 +14093,7 @@
           var left = document.createElement('div');
           left.className = 'min-w-0 space-y-1';
           var h = document.createElement('div');
-          h.className = 'flex items-center gap-1.5 flex-wrap';
+          h.className = 'flex items-center gap-1 flex-wrap';
           var kc = chip(offer ? '태워드려요' : '태워주세요', offer ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700');
           kc.insertAdjacentHTML('afterbegin', offer ? '<i class="fa-solid fa-car-side mr-1"></i>' : '<i class="fa-solid fa-hand mr-1"></i>');
           h.appendChild(kc);
@@ -14305,7 +14305,7 @@
           body.appendChild(it);
         });
         var form = document.createElement('div');
-        form.className = 'flex gap-1.5';
+        form.className = 'flex gap-1';
         var inp = document.createElement('textarea');
         inp.rows = 1;
         inp.maxLength = 300;
@@ -14539,7 +14539,7 @@
 
         if (currentUser) {
           var form = document.createElement('div');
-          form.className = 'flex gap-1.5';
+          form.className = 'flex gap-1';
           var inp = document.createElement('textarea');
           inp.rows = 1;
           inp.maxLength = 300;
@@ -14809,7 +14809,7 @@
         var owned = medalSort(ins.badges[me] || []).map(function (id) { return defs.filter(function (d) { return d.id === id; })[0]; }).filter(function (d) { return d; });
         var myPick = (ins.myPick || []).filter(function (id) { return has[id]; });
         var sel = picking ? pickDraft : myPick;
-        var ownedHtml = owned.length ? '<div class="flex flex-wrap gap-1.5">' + owned.map(function (d) {
+        var ownedHtml = owned.length ? '<div class="flex flex-wrap gap-1">' + owned.map(function (d) {
           var on = sel.indexOf(d.id) >= 0;
           var cls = picking
             ? (on ? 'bg-amber-400 border-amber-500 text-gray-900 ring-2 ring-amber-300' : 'bg-white border-gray-300 text-gray-600')
@@ -14819,7 +14819,7 @@
         }).join('') + '</div>' +
           (owned.length > 1 ? (picking
             ? '<div class="flex items-center justify-between gap-2"><span class="text-[11px] text-gray-500">명단에 보일 배지를 최대 3개 골라주세요 (' + pickDraft.length + '/3)</span>' +
-              '<span class="flex gap-1.5 shrink-0"><button type="button" id="pick-cancel" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-gray-100 text-gray-600">취소</button>' +
+              '<span class="flex gap-1 shrink-0"><button type="button" id="pick-cancel" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-gray-100 text-gray-600">취소</button>' +
               '<button type="button" id="pick-save" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-amber-500 text-white">저장</button></span></div>'
             : '<div class="flex items-center justify-between gap-2"><span class="text-[11px] text-gray-400">' + (myPick.length ? '<i class="fa-solid fa-thumbtack mr-1"></i>표시한 배지가 명단 이름 옆에 보여요 (등급이 오르면 자동으로 바뀌어요)' : '명단에는 가장 높은 등급 배지 3개가 자동으로 보여요') + '</span>' +
               '<button type="button" id="pick-start" class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-200">명단 배지 고르기</button></div>') : '')
@@ -14833,7 +14833,7 @@
           return { d: d, cur: Math.min(shownCur, shownGoal), goal: shownGoal, pct: Math.min(100, Math.round(cur / goal * 100)) };
         }).filter(function (x) { return x; }).sort(function (a, b) { return b.pct - a.pct || a.d.tier - b.d.tier; }).slice(0, 3);
         var nextHtml = next.length ? '<div class="space-y-2">' + next.map(function (x) {
-          return '<div><div class="flex items-center justify-between text-[11px] gap-2"><span class="font-semibold text-gray-700 inline-flex items-center gap-1.5 min-w-0">' + medalHtml(x.d.id, 20, { off: true }) + ' <span class="truncate">' + esc(x.d.name) + ' <span class="text-gray-400 font-normal">' + esc(x.d.desc) + '</span></span></span><span class="font-bold text-gray-500 shrink-0">' + x.cur + ' / ' + x.goal + '</span></div>' +
+          return '<div><div class="flex items-center justify-between text-[11px] gap-2"><span class="font-semibold text-gray-700 inline-flex items-center gap-1 min-w-0">' + medalHtml(x.d.id, 20, { off: true }) + ' <span class="truncate">' + esc(x.d.name) + ' <span class="text-gray-400 font-normal">' + esc(x.d.desc) + '</span></span></span><span class="font-bold text-gray-500 shrink-0">' + x.cur + ' / ' + x.goal + '</span></div>' +
             '<div class="h-1.5 bg-gray-100 rounded-full mt-1 overflow-hidden"><div class="h-full bg-amber-400 rounded-full" style="width:' + x.pct + '%"></div></div></div>';
         }).join('') + '</div>' : '';
 
@@ -15037,7 +15037,7 @@
         if (!ids.length) { row.className = 'hidden'; row.innerHTML = ''; return; }
         var defs = (ins && ins.defs) || (bmap && bmap.defs) || [];
         var size = ids.length <= 6 ? 34 : 28;
-        row.className = 'flex items-center gap-1.5 mt-3 overflow-x-auto no-scrollbar';
+        row.className = 'flex items-center gap-1 mt-3 overflow-x-auto no-scrollbar';
         row.style.padding = '2px 2px 5px';
         row.innerHTML = medalSort(ids).map(function (id) {
           return '<span class="shrink-0">' + medalHtml(id, size) + '</span>';
@@ -15191,7 +15191,7 @@
                 '<div class="flex items-center justify-between"><p id="np-title" class="text-sm font-bold text-gray-800"></p><button type="button" data-close="1" class="text-gray-400 px-2"><i class="fa-solid fa-xmark"></i></button></div>' +
                 '<input id="np-q" type="search" placeholder="이름 검색 (초성 가능)" class="w-full px-3 py-2 border rounded-lg text-sm bg-white">' +
               '</div>' +
-              '<div id="np-list" class="overflow-y-auto p-2 grid grid-cols-3 gap-1.5"></div>' +
+              '<div id="np-list" class="overflow-y-auto p-2 grid grid-cols-3 gap-1"></div>' +
             '</div>';
           document.body.appendChild(sheet);
           sheet.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) close(); });
@@ -15759,7 +15759,7 @@
           });
           if (others.length) {
             if (others.length > 1) {
-              h += '<div class="flex flex-wrap gap-1.5">' + others.map(function (x, xi) {
+              h += '<div class="flex flex-wrap gap-1">' + others.map(function (x, xi) {
                 var on = target && ((target.memberId && x.memberId)
                   ? Number(x.memberId) === Number(target.memberId) : x.name === target.name);
                 return '<button type="button" data-bto="' + xi + '" class="px-2.5 py-1 rounded-full text-[11px] font-bold ' + (on ? 'bg-white text-gray-900' : 'bg-white/15 text-white') + '">' + esc(x.label || x.name) + '</button>';
@@ -16169,7 +16169,7 @@
               open = false; apply();
             };
             var wrap = document.createElement('span');
-            wrap.className = 'flex items-center gap-1.5 flex-shrink-0';
+            wrap.className = 'flex items-center gap-1 flex-shrink-0';
             var eb = $('vote-edit-btn');
             if (eb && eb.parentNode === row) { row.insertBefore(wrap, eb); wrap.appendChild(eb); }
             else row.appendChild(wrap);
@@ -16202,7 +16202,7 @@
         if (!isOpen) {
           var n = Number(currentUser.companions) || 0;
           sum.innerHTML = '<span class="text-xs text-blue-200">이번 주 경기</span>' +
-            '<span class="flex items-center gap-1.5 flex-shrink-0">' +
+            '<span class="flex items-center gap-1 flex-shrink-0">' +
               '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold ' + CHIP[st] + '">' + LABEL[st] + '</span>' +
               (st === '참석' && n > 0 ? '<span class="fc-comp-pill" title="동반 인원" aria-label="동반 인원 ' + n + '명"><i class="fa-solid fa-user-plus"></i>' + n + '</span>' : '') +
               '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white/15 text-white"><i class="fa-solid fa-chevron-down mr-1"></i>펼치기</span>' +
@@ -16467,7 +16467,7 @@
         return `
           <div class="flex items-center gap-2 py-2 ${moved ? 'bg-amber-50 -mx-2 px-2 rounded-lg' : ''}">
             <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-1.5 min-w-0">
+              <div class="flex items-center gap-1 min-w-0">
                 <span class="text-sm font-bold text-gray-800 truncate">${esc(nameLabelOf(p))}</span>
                 ${posBadgeHtml(p.position)}
                 ${coach ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-bold"><i class="fa-solid fa-user-tie mr-0.5"></i>감독</span>' : ''}
@@ -16670,7 +16670,7 @@
       }
       box.innerHTML = gqList.map((g, i) => `
         <button onclick="openQueueGameModal(${jsStr(g.id)})" class="w-full text-left rounded-xl border ${i === 0 ? 'border-emerald-300 bg-emerald-50/60' : 'border-gray-200 bg-white'} px-3 py-2 hover:bg-gray-50 transition">
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1">
             ${gqKindBadge(g.kind, g.opponent)}
             <span class="text-sm font-bold text-gray-800">${esc(gqWhen(g))}</span>
             ${i === 0 ? '<span class="ml-auto text-[10px] font-bold text-emerald-700">다음 차례</span>' : '<i class="fa-solid fa-chevron-right ml-auto text-gray-300 text-xs"></i>'}
@@ -16896,7 +16896,7 @@
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
               <div class="flex items-center justify-between">
                 <h4 class="text-sm font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-bolt text-amber-500"></i> 회원 번개</h4>
-                <div class="flex gap-1.5">
+                <div class="flex gap-1">
                   <button id="mt-refresh" type="button" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 px-2.5 py-1.5 rounded-lg" title="새로고침"><i class="fa-solid fa-rotate-right"></i></button>
                   <button id="mt-add" type="button" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white"><i class="fa-solid fa-plus mr-1"></i>번개 열기</button>
                 </div>
@@ -17054,7 +17054,7 @@
             <div class="bg-white rounded-2xl shadow-sm border ${joined ? 'border-amber-300' : 'border-gray-100'} p-4 space-y-2.5">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                  <div class="flex items-center gap-1.5">${status}<span class="text-sm font-extrabold text-gray-900">${esc(whenLabel(m))}</span></div>
+                  <div class="flex items-center gap-1">${status}<span class="text-sm font-extrabold text-gray-900">${esc(whenLabel(m))}</span></div>
                   <p class="text-sm text-gray-700 mt-1 truncate"><i class="fa-solid fa-location-dot text-gray-400 mr-1"></i>${esc(m.place)}</p>
                 </div>
                 <span class="shrink-0 text-[11px] text-gray-500"><i class="fa-solid fa-user-pen mr-0.5"></i>${esc(m.host)}</span>
@@ -17066,12 +17066,12 @@
                   return `<span class="text-[11px] px-2 py-0.5 rounded-full ${n === m.host ? 'bg-amber-100 text-amber-700 font-bold' : n === data.me ? 'bg-blue-100 text-blue-700 font-bold' : 'bg-gray-100 text-gray-600'}">${esc(n)}</span>`;
                 }).join('')}</div>
               </div>
-              <div class="flex gap-1.5">${joinBtn}${manageBtns}</div>
+              <div class="flex gap-1">${joinBtn}${manageBtns}</div>
               <div class="border-t border-gray-100 pt-2">
                 <button onclick="mtToggleC(${m.id})" class="text-[11px] font-bold text-gray-500"><i class="fa-regular fa-comment mr-1"></i>댓글 ${cs.length} <i class="fa-solid fa-chevron-${openC[m.id] ? 'up' : 'down'} text-[9px] ml-0.5"></i></button>
                 ${openC[m.id] ? `
                   <div class="mt-2 space-y-1.5">${cList || '<p class="text-[11px] text-gray-400">첫 댓글을 남겨보세요.</p>'}</div>
-                  <div class="flex gap-1.5 mt-2">
+                  <div class="flex gap-1 mt-2">
                     <textarea id="mt-ci-${m.id}" rows="1" maxlength="200" name="mt_comment_text" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="예: 저 10분 늦어요" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();mtSendC(${m.id});}" class="flex-1 min-w-0 px-3 py-2 border rounded-lg text-xs bg-white resize-none" style="min-height:34px"></textarea>
                     <button onclick="mtSendC(${m.id})" class="px-3 py-2 rounded-lg text-xs font-bold bg-gray-700 text-white disabled:opacity-50">등록</button>
                   </div>` : ''}
@@ -17309,7 +17309,7 @@
           '</div>' +
           (upOpen ? '<div class="mt-1.5 space-y-1.5">' + list.map(function (g) {
             return '<div class="bg-white/15 rounded-xl px-3 py-2' + upEditAttr(g, ' cursor-pointer active:bg-white/25') + '>' +
-              '<div class="flex items-center gap-1.5">' + kind(g.kind, g.opponent) + '<span class="shrink-0 text-sm font-extrabold">' + esc(when(g)) + '</span>' +
+              '<div class="flex items-center gap-1">' + kind(g.kind, g.opponent) + '<span class="shrink-0 text-sm font-extrabold">' + esc(when(g)) + '</span>' +
                 (g.place ? '<span class="min-w-0 truncate text-[11px] text-white/80"><i class="fa-solid fa-location-dot mr-1"></i>' + esc(g.place) + '</span>' : '') + '</div>' +
               (g.note ? '<p class="text-[11px] text-white/80 mt-0.5 break-all">' + esc(g.note) + '</p>' : '') +
             '</div>';
@@ -17323,7 +17323,7 @@
         '</button>' +
         (upOpen ? '<div class="mt-1.5 bg-white border border-gray-200 rounded-xl divide-y divide-gray-100">' + list.map(function (g) {
           return '<div class="px-3 py-2' + upEditAttr(g, ' cursor-pointer active:bg-gray-50') + '>' +
-            '<div class="flex items-center gap-1.5">' + kind(g.kind, g.opponent) + '<span class="shrink-0 text-sm font-bold text-gray-800">' + esc(when(g)) + '</span>' +
+            '<div class="flex items-center gap-1">' + kind(g.kind, g.opponent) + '<span class="shrink-0 text-sm font-bold text-gray-800">' + esc(when(g)) + '</span>' +
               (g.place ? '<span class="ml-auto min-w-0 truncate text-[11px] text-gray-500"><i class="fa-solid fa-location-dot mr-1 text-gray-400"></i>' + esc(g.place) + '</span>' : '') + '</div>' +
             (g.note ? '<p class="text-[11px] text-gray-500 mt-0.5 break-all">' + esc(g.note) + '</p>' : '') +
           '</div>';
@@ -17401,7 +17401,7 @@
       var section = function (title, inner) { return '<div class="space-y-1.5"><p class="text-[11px] font-bold text-gray-500">' + title + '</p>' + inner + '</div>'; };
 
       var onHtml = d.online.length
-        ? '<div class="flex flex-wrap gap-1.5">' + d.online.map(function (o) {
+        ? '<div class="flex flex-wrap gap-1">' + d.online.map(function (o) {
             return '<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>' + esc(o.name) + ' <span class="font-normal text-emerald-600">' + ago(o.min) + '</span></span>';
           }).join('') + '</div>'
         : '<p class="text-xs text-gray-400">지금 접속한 사람이 없어요.</p>';
@@ -17445,7 +17445,7 @@
         if (!grp) {
           grp = document.createElement('div');
           grp.id = 'my-top-actions';
-          grp.className = 'flex items-center gap-1.5 flex-shrink-0';
+          grp.className = 'flex items-center gap-1 flex-shrink-0';
           pe.parentNode.insertBefore(grp, pe);
           grp.appendChild(pe);
         }
@@ -17504,7 +17504,7 @@
           '</div>' +
           '<div class="bg-white px-4 pb-3 border-b space-y-2 shrink-0">' +
             '<p class="text-[11px] text-gray-500 leading-relaxed">실력을 1~10점으로 골라 주세요. 같이 뛰어 본 적이 적으면 <b>모름</b>을 눌러도 돼요. 익명이고, 점수는 아무에게도 공개되지 않아요.</p>' +
-            '<div class="flex gap-1.5" id="se-filters"></div>' +
+            '<div class="flex gap-1" id="se-filters"></div>' +
           '</div>' +
           '<div id="se-list" class="flex-1 overflow-y-auto px-3 py-3 space-y-2"></div>' +
           '<div class="bg-white border-t px-4 py-3 shrink-0"><button id="se-save" type="button" onclick="seSave()" class="w-full py-3 rounded-xl text-sm font-bold bg-gray-700 text-white disabled:opacity-50">저장</button></div>';
@@ -17571,7 +17571,7 @@
         var nums = '';
         for (var i = 1; i <= 10; i++) nums += btn(i, String(i));
         return '<div class="bg-white rounded-xl border ' + (cur !== undefined ? 'border-amber-200' : 'border-gray-100') + ' p-2.5">' +
-          '<div class="flex items-center gap-1.5 mb-2"><span class="text-sm font-bold text-gray-800">' + esc(r.label || r.name) + '</span>' +
+          '<div class="flex items-center gap-1 mb-2"><span class="text-sm font-bold text-gray-800">' + esc(r.label || r.name) + '</span>' +
             (typeof posBadgeHtml === 'function' ? posBadgeHtml(r.position) : '') +
             (r.team ? '<span class="text-[10px] text-gray-400">' + esc(r.team) + '팀</span>' : '') +
             (cur !== undefined ? '<i class="fa-solid fa-check text-amber-500 text-xs ml-auto"></i>' : '') + '</div>' +
@@ -17757,7 +17757,7 @@
             '<div class="flex items-center justify-between gap-2">' +
               '<span class="fc-card-title ' + (p.closed ? 'text-gray-400' : 'text-violet-700') + '"><i class="fa-solid fa-square-poll-vertical mr-1"></i>' + (p.closed ? '지난 투표' : '투표') +
                 (voted ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 text-[10px]"><i class="fa-solid fa-check mr-0.5"></i>투표 완료</span>' : '') + '</span>' +
-              '<span class="flex items-center gap-1.5"><span class="text-[11px] text-gray-400">' + p.total + '명 참여' + (p.notVoted && !p.closed ? ' · 미투표 ' + p.notVoted.count + '명' : '') + (!p.closed && left(p.deadline) ? ' · ' + left(p.deadline) : '') + '</span>' +
+              '<span class="flex items-center gap-1"><span class="text-[11px] text-gray-400">' + p.total + '명 참여' + (p.notVoted && !p.closed ? ' · 미투표 ' + p.notVoted.count + '명' : '') + (!p.closed && left(p.deadline) ? ' · ' + left(p.deadline) : '') + '</span>' +
                 (home && adm && p.closed ? '<button type="button" onclick="event.stopPropagation();plHideHome(' + p.id + ')" class="px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-600 text-xs font-bold">숨기기</button>' : '') +
                 '<i class="fa-solid fa-chevron-down text-xs text-gray-400 px-1.5"></i></span>' +
             '</div>' +
@@ -17792,7 +17792,7 @@
         var foot = '<div class="flex items-center justify-between gap-2 pt-1">' +
           '<span class="text-[11px] text-gray-400">' + p.total + '명 참여' + nvHtml(p) + (!showRes ? ' · 투표하면 결과가 보여요' : '') +
             (!p.anon && showRes && p.total ? ' · <button type="button" onclick="plWho(' + p.id + ')" class="underline">' + (openWho[p.id] ? '이름 숨기기' : '누가 골랐나') + '</button>' : '') + '</span>' +
-          '<span class="flex items-center gap-1.5 shrink-0">' +
+          '<span class="flex items-center gap-1 shrink-0">' +
             (locked ? '<button type="button" onclick="plEdit(' + p.id + ')" class="px-3 py-1.5 rounded-lg bg-gray-100 text-violet-700 text-xs font-bold"><i class="fa-solid fa-pen mr-1"></i>투표 변경</button>' : '') +
             (editNow ? '<button type="button" onclick="plEditCancel(' + p.id + ')" class="px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-600 text-xs font-bold">취소</button>' : '') +
             (changed ? '<button type="button" onclick="plSend(' + p.id + ')" class="px-3 py-1.5 rounded-lg bg-violet-600 text-white text-xs font-bold">' + (editNow ? '변경 완료' : '투표하기') + '</button>' : '') +
@@ -18055,7 +18055,7 @@
       }
       function renderOpts() {
         $('pl-opts').innerHTML = draftOpts.map(function (v, i) {
-          return '<div class="flex items-center gap-1.5">' +
+          return '<div class="flex items-center gap-1">' +
             '<span class="text-xs text-gray-400 w-4 text-center">' + (i + 1) + '</span>' +
             '<input type="text" maxlength="30" autocomplete="off" value="' + esc(v) + '" oninput="plOptInput(' + i + ', this.value)" placeholder="선택지 ' + (i + 1) + '" class="flex-1 min-w-0 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-violet-500">' +
             (draftOpts.length > 2 ? '<button type="button" onclick="plDelOpt(' + i + ')" class="w-8 h-8 shrink-0 text-gray-400"><i class="fa-solid fa-xmark"></i></button>' : '<span class="w-8 shrink-0"></span>') +
@@ -18144,7 +18144,7 @@
           var tot = 0, best = null, topSp = 0, topSpr = 0;
           mine.forEach(function (a) { tot += a.km; if (!best || a.km > best.km) best = a; topSp = Math.max(topSp, a.top); topSpr = Math.max(topSpr, a.sprints); });
           var tile = function (v, l) { return '<div class="bg-white/70 rounded-xl py-2 text-center"><p class="text-base font-extrabold text-gray-900">' + v + '</p><p class="text-[10px] text-gray-500">' + l + '</p></div>'; };
-          body = (mine.length ? '<div class="grid grid-cols-4 gap-1.5">' +
+          body = (mine.length ? '<div class="grid grid-cols-4 gap-1">' +
               tile(tot.toFixed(1), year + ' 총 km') +
               tile((tot / mine.length).toFixed(1), '평균 km') +
               tile(topSp ? topSp.toFixed(1) : '-', '최고 km/h') +
@@ -18526,11 +18526,11 @@
           '<div class="flex items-start justify-between gap-2">' +
             '<div class="min-w-0"><p class="text-[11px] font-bold text-gray-400">' + esc(year) + ' 시즌 선수 카드</p>' +
             '<p class="text-xl font-extrabold text-gray-900 truncate">' + esc(p.nameLabel || name) + '</p>' +
-            '<div class="flex items-center gap-1.5 mt-1 flex-wrap">' + teamTxt + (typeof posBadgeHtml === 'function' ? posBadgeHtml(p.position || '') : '') +
+            '<div class="flex items-center gap-1 mt-1 flex-wrap">' + teamTxt + (typeof posBadgeHtml === 'function' ? posBadgeHtml(p.position || '') : '') +
               (p.category && typeof categoryHtml === 'function' ? categoryHtml(p.category) : '') + '</div></div>' +
             '<button type="button" onclick="pcClose()" class="shrink-0 text-gray-400 px-1"><i class="fa-solid fa-xmark text-lg"></i></button>' +
           '</div>' +
-          (top.length && typeof medalHtml === 'function' ? '<div class="flex items-center gap-1.5 mt-3">' + top.map(function (id) { return medalHtml(id, 26); }).join('') +
+          (top.length && typeof medalHtml === 'function' ? '<div class="flex items-center gap-1 mt-3">' + top.map(function (id) { return medalHtml(id, 26); }).join('') +
             '<span class="text-[11px] text-gray-400 ml-1">배지 ' + ids.length + '개</span></div>' : '') +
         '</div>';
 
@@ -18579,7 +18579,7 @@
 
         var season = '<div class="bg-white rounded-2xl shadow-sm p-4 space-y-2">' +
           '<h4 class="text-sm font-bold text-gray-800"><i class="fa-solid fa-chart-simple text-red-500 mr-1.5"></i>이번 시즌</h4>' +
-          '<div class="grid grid-cols-4 gap-1.5">' +
+          '<div class="grid grid-cols-4 gap-1">' +
             tile((p.playedCount || 0) + '회', '출석') +
             tile(mine.length + '경기', '출전') +
             tile(G, '득점', 'text-orange-600') +
@@ -18594,7 +18594,7 @@
 
         var team = '<div class="bg-white rounded-2xl shadow-sm p-4">' +
           '<h4 class="text-sm font-bold text-gray-800 mb-2"><i class="fa-solid fa-scale-balanced text-gray-500 mr-1.5"></i>1팀 vs 2팀 성적</h4>' +
-          (decided ? '<div class="grid grid-cols-4 gap-1.5">' + tile(W, '승', 'text-red-500') + tile(D, '무', 'text-gray-500') + tile(L, '패', 'text-blue-500') +
+          (decided ? '<div class="grid grid-cols-4 gap-1">' + tile(W, '승', 'text-red-500') + tile(D, '무', 'text-gray-500') + tile(L, '패', 'text-blue-500') +
             tile(Math.round(W * 100 / decided) + '%', '승률') + '</div>'
             : '<p class="text-xs text-gray-400 text-center py-2">아직 1팀 vs 2팀 경기 기록이 없어요.</p>') +
         '</div>';
