@@ -1541,7 +1541,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.44';
+    var FC_BUILD = 'rev.45';
     window.FC_BUILD = FC_BUILD;
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
     // rev.37은 손을 뗄 때 막았는데, 실제 스크롤 때는 브라우저가 스크롤을
@@ -8122,7 +8122,7 @@
           feeData.partCount + '명 · 미납 ' + feeData.unpaidCount + '명 · 면제 ' +
           (feeData.exemptCount || 0) + '명 · 전체 ' + feeData.total + '명</div>' +
         '<div class="h-2 rounded-full bg-gray-100 overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:' + pct + '%"></div></div>' +
-        '<div class="text-[11px] text-gray-400">' + feeWon(feeData.paidSum) + ' / ' + feeWon(feeData.targetSum) + '</div>' +
+        '<div class="text-[11px] text-gray-400 mb-2">' + feeWon(feeData.paidSum) + ' / ' + feeWon(feeData.targetSum) + '</div>' +
         '<div class="flex gap-2">' + btn('ALL', '전체') + btn('PAID', '납부') + btn('UNPAID', '미납') + '</div>' +
         '<div class="divide-y divide-gray-100">' +
         (shown.length ? shown.map(function (x) {
