@@ -842,11 +842,11 @@
       <div id="fee-admin-card" class="bg-white p-4 rounded-2xl shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h4 class="text-sm font-bold text-gray-800 flex items-center gap-2">
-            <i class="fa-solid fa-wallet text-emerald-600"></i> 2027 회비 납부
+            <i class="fa-solid fa-wallet text-emerald-600"></i> <span id="fee-title">회비 납부</span>
           </h4>
           <button type="button" onclick="feeAdminLoad()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 px-2.5 py-1.5 rounded-lg transition" title="새로고침"><i class="fa-solid fa-rotate-right"></i></button>
         </div>
-        <p class="text-[11px] text-gray-400">연회비 18만 원 · 1월 말까지 · 운영진만 볼 수 있어요.</p>
+        <p id="fee-sub" class="text-[11px] text-gray-400">운영진만 볼 수 있어요.</p>
         <div id="fee-admin-body"><p class="text-xs text-gray-400 text-center py-4">불러오는 중...</p></div>
       </div>
 
@@ -1541,7 +1541,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.43';
+    var FC_BUILD = 'rev.44';
     window.FC_BUILD = FC_BUILD;
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
     // rev.37은 손을 뗄 때 막았는데, 실제 스크롤 때는 브라우저가 스크롤을
@@ -7966,7 +7966,7 @@
 
 
     // ===== 회비 납부 (운영진 전용) =====
-    var feeData = null, feeFilter = 'ALL', feeBusy = false, feeOpenId = 0;
+    var feeData = null, feeFilter = 'ALL', feeBusy = false, feeOpenId = 0, feeYear = 0;
     function feeWon(n) { return (Number(n) || 0).toLocaleString('ko-KR') + '원'; }
     function feeToday() {
       var d = new Date();
@@ -7999,9 +7999,63 @@
           if (el) el.innerHTML = '<p class="text-xs text-rose-500 py-3 break-words">' +
             esc(errText(err, '회비 자료를 불러오지 못했어요.')) + '</p>';
         })
-        .getFeeList(currentUser.token);
+        .getFeeList(currentUser.token, { year: feeYear });
     }
     function feeSetFilter(k) { feeFilter = k; feeRender(); }
+    function feeSetYear(y) {
+      feeYear = Number(y) || 0;
+      feeOpenId = 0;
+      feeAdminLoad();
+    }
+    function feeYearHtml() {
+      var years = (feeData && feeData.years) || [feeData.year];
+      return '<div class="flex items-center gap-2">' +
+        '<select id="fee-year" onchange="feeSetYear(this.value)" class="px-2.5 py-2 border rounded-lg text-sm font-bold bg-white text-gray-800">' +
+        years.map(function (y) {
+          return '<option value="' + y + '"' + (y === feeData.year ? ' selected' : '') +
+            '>' + y + '년</option>';
+        }).join('') + '</select>' +
+        '<span class="text-[11px] text-gray-400">연도마다 기록이 따로 쌓여요.</span></div>';
+    }
+    // 아직 시작 안 한 연도: 금액과 마감일을 정해 시작한다.
+    function feeStartHtml() {
+      return feeYearHtml() +
+        '<div class="space-y-2 p-3 bg-gray-50 border rounded-xl">' +
+        '<p class="text-sm font-bold text-gray-800">' + feeData.year + '년 회비 시작하기</p>' +
+        '<p class="text-[11px] text-gray-400">아직 시작 안 한 연도예요. 연회비 금액과 마감일을 정하면 이 연도 기록이 새로 쌓여요.</p>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+        '<div><label class="text-[11px] font-semibold text-gray-600">연회비 (원)</label>' +
+        '<input id="fee-start-target" type="number" inputmode="numeric" min="0" step="1000" value="' +
+        (feeData.target || 180000) + '" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white"></div>' +
+        '<div><label class="text-[11px] font-semibold text-gray-600">마감일</label>' +
+        '<input id="fee-start-due" type="date" value="' + feeData.due +
+        '" class="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-white"></div></div>' +
+        '<button type="button" id="fee-start-btn" onclick="feeStart()" class="w-full py-2.5 rounded-xl text-sm font-bold bg-gray-900 text-white transition disabled:opacity-50">이 연도 시작하기</button>' +
+        '</div>';
+    }
+    function feeStart() {
+      if (feeBusy || !isAdminUser() || !feeData) return;
+      var target = Math.floor(Number(document.getElementById('fee-start-target').value) || 0);
+      var due = document.getElementById('fee-start-due').value || '';
+      if (target <= 0) { showToast('연회비 금액을 확인해 주세요.', true); return; }
+      feeBusy = true;
+      var btnEl = document.getElementById('fee-start-btn');
+      if (btnEl) btnEl.disabled = true;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          feeBusy = false;
+          feeData = res;
+          feeRender();
+          showToast(feeData.year + '년 회비를 시작했어요.');
+        })
+        .withFailureHandler(function (err) {
+          feeBusy = false;
+          if (btnEl) btnEl.disabled = false;
+          if (handleAuthError(err)) return;
+          showToast(errText(err, '시작하지 못했어요.'), true);
+        })
+        .startFee(currentUser.token, { year: feeData.year, target: target, due: due });
+    }
     function feeStatusCls(st) {
       if (st === '면제') return 'text-sky-700 bg-sky-100';
       if (st === '납부') return 'text-emerald-700 bg-emerald-100';
@@ -8036,6 +8090,18 @@
       var el = document.getElementById('fee-admin-body');
       if (!el || !feeData) return;
       var scrollSt = feeCaptureScroll(el);
+      feeYear = feeData.year;
+      var titleEl = document.getElementById('fee-title');
+      if (titleEl) titleEl.textContent = feeData.year + ' 회비 납부';
+      var subEl = document.getElementById('fee-sub');
+      if (subEl) subEl.textContent = '연회비 ' + feeWon(feeData.target) + ' · ' +
+        Number(feeData.due.slice(5, 7)) + '월 ' + Number(feeData.due.slice(8, 10)) +
+        '일까지 · 운영진만 볼 수 있어요.';
+      if (!feeData.started) {
+        el.innerHTML = feeStartHtml();
+        feeRestoreScroll(scrollSt);
+        return;
+      }
       var list = (feeData.list || []).slice().sort(function (a, b) {
         return String(a.name || a.label).localeCompare(String(b.name || b.label), 'ko') ||
           a.memberId - b.memberId;
@@ -8051,7 +8117,7 @@
         return '<button type="button" onclick="feeSetFilter(\'' + k + '\')" class="flex-1 py-2 rounded-lg text-xs font-bold transition ' +
           (feeFilter === k ? 'bg-gray-900 text-white' : 'border border-gray-200 text-gray-500') + '">' + label + '</button>';
       };
-      el.innerHTML =
+      el.innerHTML = feeYearHtml() +
         '<div class="text-xs text-gray-500">납부 ' + feeData.paidCount + '명 · 일부 납부 ' +
           feeData.partCount + '명 · 미납 ' + feeData.unpaidCount + '명 · 면제 ' +
           (feeData.exemptCount || 0) + '명 · 전체 ' + feeData.total + '명</div>' +
@@ -8109,7 +8175,7 @@
           if (handleAuthError(err)) return;
           showToast(errText(err, '저장하지 못했어요.'), true);
         })
-        .saveFee(currentUser.token, { memberId: memberId, paid: paid, target: target, date: date, exempt: exempt });
+        .saveFee(currentUser.token, { year: feeData.year, memberId: memberId, paid: paid, target: target, date: date, exempt: exempt });
     }
     function feeRemind() {
       if (feeBusy || !isAdminUser() || !feeData) return;
@@ -8117,7 +8183,7 @@
         return x.status === '미납' || x.status === '일부 납부';
       }).length;
       if (!n) { showToast('미납 회원이 없어요.'); return; }
-      if (!window.confirm('미납·일부 납부 ' + n + '명에게 회비 안내 알림을 보낼까요?')) return;
+      if (!window.confirm(feeData.year + '년 미납·일부 납부 ' + n + '명에게 회비 안내 알림을 보낼까요?')) return;
       feeBusy = true;
       var btnEl = document.getElementById('fee-remind-btn');
       if (btnEl) btnEl.disabled = true;
@@ -8133,7 +8199,7 @@
           if (handleAuthError(err)) return;
           showToast(errText(err, '알림을 보내지 못했어요.'), true);
         })
-        .remindFee(currentUser.token);
+        .remindFee(currentUser.token, { year: feeData.year });
     }
 
     function loadDiscipline() {
@@ -15360,9 +15426,10 @@
         addTaskComment: ['admAddTaskComment', 0, function (a) { return { taskId: a[1], text: a[2] }; }],
         deleteTaskComment: ['admDeleteTaskComment', 0, function (a) { return { id: a[1] }; }],
         getDisciplineList: ['admDisciplineList', 1, function () { return {}; }],
-        getFeeList: ['admFeeList', 1, function () { return {}; }],
+        getFeeList: ['admFeeList', 1, function (a) { return a[1] || {}; }],
+        startFee: ['admFeeStart', 0, function (a) { return a[1] || {}; }],
         saveFee: ['admFeeSave', 0, function (a) { return a[1] || {}; }],
-        remindFee: ['admFeeRemind', 0, function () { return {}; }],
+        remindFee: ['admFeeRemind', 0, function (a) { return a[1] || {}; }],
         addDiscipline: ['admAddDiscipline', 0, function (a) { return { data: a[1] }; }],
         releaseDiscipline: ['admReleaseDiscipline', 0, function (a) { return { id: a[1] }; }],
         getActivityLog: ['admActivityLog', 1, function (a) { return { limit: a[1] }; }],
