@@ -1553,7 +1553,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.52';
+    var FC_BUILD = 'rev.53';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -18522,13 +18522,17 @@
         var top = pk.length ? pk.slice(0, 3) : (typeof medalSort === 'function' ? medalSort(ids) : ids).slice(0, 3);
         var teamTxt = p.team === '1' ? '<span class="text-xs px-2 py-0.5 rounded-full bg-pink-100 text-pink-700 font-bold">1팀</span>'
           : p.team === '2' ? '<span class="text-xs px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 font-bold">2팀</span>' : '';
+        var contactBtns = p.phone ?
+          '<a href="sms:' + esc(p.phone) + '" title="문자 보내기" aria-label="문자 보내기" class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-comment-dots"></i></a>' +
+          '<a href="tel:' + esc(p.phone) + '" title="전화 걸기" aria-label="전화 걸기" class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-phone"></i></a>' : '';
         var head = '<div class="bg-white rounded-2xl shadow-sm p-4">' +
           '<div class="flex items-start justify-between gap-2">' +
             '<div class="min-w-0"><p class="text-[11px] font-bold text-gray-400">' + esc(year) + ' 시즌 선수 카드</p>' +
             '<p class="text-xl font-extrabold text-gray-900 truncate">' + esc(p.nameLabel || name) + '</p>' +
             '<div class="flex items-center gap-1 mt-1 flex-wrap">' + teamTxt + (typeof posBadgeHtml === 'function' ? posBadgeHtml(p.position || '') : '') +
               (p.category && typeof categoryHtml === 'function' ? categoryHtml(p.category) : '') + '</div></div>' +
-            '<button type="button" onclick="pcClose()" class="shrink-0 text-gray-400 px-1"><i class="fa-solid fa-xmark text-lg"></i></button>' +
+            '<div class="flex items-center gap-1.5 shrink-0">' + contactBtns +
+            '<button type="button" onclick="pcClose()" class="shrink-0 text-gray-400 px-1" aria-label="닫기"><i class="fa-solid fa-xmark text-lg"></i></button></div>' +
           '</div>' +
           (top.length && typeof medalHtml === 'function' ? '<div class="flex items-center gap-1 mt-3">' + top.map(function (id) { return medalHtml(id, 26); }).join('') +
             '<span class="text-[11px] text-gray-400 ml-1">배지 ' + ids.length + '개</span></div>' : '') +
