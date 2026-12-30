@@ -306,7 +306,7 @@
           </div>
           <div class="flex flex-col items-end gap-1 shrink-0">
             <span id="my-fee-status" class="hidden text-right">
-              <span id="my-fee-year" class="block text-[10px] text-blue-200">회비</span>
+              <span id="my-fee-year" class="block text-[10px] leading-4 mb-0.5 text-blue-200">회비</span>
               <span id="my-fee-badge" class="inline-block text-[11px] font-bold px-2.5 py-1 rounded-full"></span>
             </span>
             <button onclick="logout()" class="text-xs text-blue-200 underline hover:text-white">로그아웃</button>
@@ -1550,7 +1550,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.47';
+    var FC_BUILD = 'rev.48';
     window.FC_BUILD = FC_BUILD;
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
     // rev.37은 손을 뗄 때 막았는데, 실제 스크롤 때는 브라우저가 스크롤을
