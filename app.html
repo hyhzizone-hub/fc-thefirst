@@ -1576,7 +1576,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.57';
+    var FC_BUILD = 'rev.58';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -15503,6 +15503,9 @@
         deleteMatchDraft: ['draftDelete', 0, function () { return {}; }],
         addMatchComment: ['recCommentAdd', 0, function (a) { return { matchId: a[1], text: a[2] }; }],
         deleteMatchComment: ['recCommentDelete', 0, function (a) { return { id: a[1] }; }],
+        getGameComments: ['gameCommentList', 1, function (a) { return { date: a[1] }; }],
+        addGameComment: ['gameCommentAdd', 0, function (a) { return { date: a[1], text: a[2] }; }],
+        deleteGameComment: ['gameCommentDelete', 0, function (a) { return { date: a[1], id: a[2] }; }],
         voteMom: ['voteMom', 0, function (a) { return { matchId: a[1], candidate: a[2] }; }],
         voteDefense: ['voteDefense', 0, function (a) { return { matchId: a[1], kind: a[2], candidate: a[3] }; }],
         adminUpdateMatch: ['matchUpdate', 0, function (a) { return { id: a[1], data: a[2] }; }],
@@ -19002,6 +19005,27 @@
         'html.dark #fc-match-card .fc-mc-winprob-t1{background:rgba(249,115,22,.35);color:#ffedd5;}',
         'html.dark #fc-match-card .fc-mc-winprob-draw{background:#26262a;color:#d4d4d8;}',
         'html.dark #fc-match-card .fc-mc-winprob-t2{background:rgba(56,189,248,.32);color:#bae6fd;}',
+        '#fc-match-card.fc-mc-folded #fc-mc-comments{display:none;}',
+        '#fc-match-card .fc-mc-comments{margin-top:12px;border-top:1px solid #e4e4e7;padding-top:10px;}',
+        '#fc-match-card .fc-mc-comments-head{display:flex;align-items:center;justify-content:space-between;}',
+        '#fc-match-card .fc-mc-comments-title{font-size:13px;font-weight:900;color:#27272a;}',
+        '#fc-match-card .fc-mc-comments-count{font-size:11px;font-weight:700;color:#a1a1aa;}',
+        '#fc-match-card .fc-mc-comment{background:#f9fafb;border-radius:10px;padding:8px 10px;margin-top:6px;}',
+        '#fc-match-card .fc-mc-comment-head{display:flex;align-items:center;justify-content:space-between;font-size:11px;}',
+        '#fc-match-card .fc-mc-comment-who{font-weight:800;color:#3f3f46;}',
+        '#fc-match-card .fc-mc-comment-at{color:#a1a1aa;font-weight:400;margin-left:6px;}',
+        '#fc-match-card .fc-mc-comment-del{color:#fb7185;background:none;border:0;padding:2px 4px;cursor:pointer;}',
+        '#fc-match-card .fc-mc-comment-text{font-size:13px;color:#3f3f46;margin-top:2px;white-space:pre-wrap;word-break:break-word;}',
+        '#fc-match-card .fc-mc-comments-empty{font-size:12px;color:#a1a1aa;margin-top:6px;}',
+        '#fc-match-card .fc-mc-comment-form{display:flex;gap:6px;margin-top:8px;}',
+        '#fc-match-card .fc-mc-comment-input{flex:1;min-width:0;padding:9px 10px;border:1px solid #e4e4e7;border-radius:10px;font-size:14px;background:#fff;resize:none;line-height:1.35;max-height:96px;}',
+        '#fc-match-card .fc-mc-comment-send{flex:none;padding:0 14px;border:0;border-radius:10px;background:#f97316;color:#fff;font-size:13px;font-weight:800;cursor:pointer;}',
+        'html.dark #fc-match-card .fc-mc-comments{border-top-color:#3a3a40;}',
+        'html.dark #fc-match-card .fc-mc-comments-title{color:#f4f4f5;}',
+        'html.dark #fc-match-card .fc-mc-comment{background:#26262a;}',
+        'html.dark #fc-match-card .fc-mc-comment-who{color:#e4e4e7;}',
+        'html.dark #fc-match-card .fc-mc-comment-text{color:#d4d4d8;}',
+        'html.dark #fc-match-card .fc-mc-comment-input{background:#1c1c1f;border-color:#3a3a40;color:#f4f4f5;}',
         '#fc-match-card .fc-mc-vote-status-title{flex:none;white-space:nowrap;}',
         '#fc-match-card .fc-mc-att-refresh{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid #e4e4e7;border-radius:50%;background:#fff;color:#52525b;font:inherit;font-size:14px;cursor:pointer;-webkit-tap-highlight-color:transparent;}',
         '#fc-match-card .fc-mc-att-refresh:disabled{opacity:.6;cursor:wait;}',
@@ -19550,6 +19574,169 @@
             '</div></div>';
         } catch (e) { return ''; }
       }
+
+      // ===== 홈 이번 경기 댓글 (경기 날짜 기준, 카드 아래쪽 고정 칸) =====
+      var gcDate = '', gcList = [], gcLoadedFor = '', gcLoading = false, gcDraft = '';
+      function gcGameDate() {
+        return (typeof gameInfo !== 'undefined' && gameInfo && gameInfo.exists &&
+          typeof daysUntil === 'function' && daysUntil(gameInfo.date) >= 0) ? gameInfo.date : '';
+      }
+      function gcEnsureSlot() {
+        var card = $('fc-match-card');
+        if (!card) return null;
+        var slot = $('fc-mc-comments');
+        if (!slot) {
+          slot = document.createElement('div');
+          slot.id = 'fc-mc-comments';
+          slot.className = 'fc-mc-comments';
+          card.appendChild(slot);
+        }
+        return slot;
+      }
+      function gcPaint() {
+        var slot = gcEnsureSlot();
+        if (!slot) return;
+        var date = gcGameDate();
+        if (!date || !currentUser) { slot.style.display = 'none'; slot.innerHTML = ''; gcDate = ''; return; }
+        slot.style.display = '';
+        if (date !== gcDate) { gcDate = date; gcList = []; gcLoadedFor = ''; gcDraft = ''; }
+        var items = gcList.map(function (c) {
+          var canDel = currentUser && typeof isMe === 'function' &&
+            (isMe(c.authorId, c.name) || (typeof isAdminUser === 'function' && isAdminUser()));
+          return '<div class="fc-mc-comment"><div class="fc-mc-comment-head">' +
+            '<span class="fc-mc-comment-who">' + esc(c.name) +
+            '<span class="fc-mc-comment-at">' + esc(c.at || '') + '</span></span>' +
+            (canDel ? '<button type="button" class="fc-mc-comment-del" data-mc-gc-del="' + Number(c.id) +
+              '" aria-label="댓글 삭제"><i class="fa-solid fa-trash-can"></i></button>' : '') +
+            '</div><p class="fc-mc-comment-text">' + linkifyText(c.text, true) + '</p></div>';
+        }).join('');
+        slot.innerHTML =
+          '<div class="fc-mc-comments-head"><span class="fc-mc-comments-title">' +
+          '<i class="fa-regular fa-comment-dots"></i> 경기 댓글</span>' +
+          '<span class="fc-mc-comments-count">' + gcList.length + '개</span></div>' +
+          (gcLoadedFor !== date
+            ? '<p class="fc-mc-comments-empty">댓글을 불러오는 중이에요.</p>'
+            : (items || '<p class="fc-mc-comments-empty">아직 댓글이 없어요. 경기 이야기를 남겨보세요!</p>')) +
+          '<div class="fc-mc-comment-form">' +
+          '<textarea id="fc-mc-comment-input" class="fc-mc-comment-input" rows="1" maxlength="300" ' +
+          'placeholder="경기 댓글 입력" autocomplete="off" data-lpignore="true" data-form-type="other">' +
+          esc(gcDraft) + '</textarea>' +
+          '<button type="button" class="fc-mc-comment-send" data-mc-gc-send>등록</button></div>';
+        var inp = $('fc-mc-comment-input');
+        if (inp) {
+          inp.addEventListener('input', function () {
+            gcDraft = inp.value;
+            inp.style.height = 'auto';
+            inp.style.height = Math.min(inp.scrollHeight, 96) + 'px';
+          });
+          inp.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); gcSend(); }
+          });
+          inp.addEventListener('focus', function () {
+            setTimeout(function () { try { inp.scrollIntoView({ block: 'center' }); } catch (e) {} }, 300);
+          });
+        }
+        if (gcLoadedFor !== date && !gcLoading) gcLoad(date);
+      }
+      function gcLoad(date) {
+        if (!currentUser || !currentUser.token) return;
+        gcLoading = true;
+        google.script.run
+          .withSuccessHandler(function (res) {
+            gcLoading = false;
+            if (gcDate !== date) return;
+            gcLoadedFor = date;
+            var server = (res && res.comments) || [];
+            var pending = gcList.filter(function (c) { return c.id < 0 && !c._cancelled; });
+            gcList = server.concat(pending);
+            gcPaint();
+          })
+          .withFailureHandler(function () {
+            gcLoading = false;
+            if (gcDate !== date) return;
+            gcLoadedFor = date;
+            gcPaint();
+          })
+          .getGameComments(currentUser.token, date);
+      }
+      function gcSend() {
+        var date = gcGameDate();
+        var text = String(gcDraft || '').trim();
+        if (!date) return;
+        if (!text) { if (typeof showToast === 'function') showToast('댓글 내용을 입력해주세요.', true); return; }
+        var now = new Date();
+        var temp = { id: -Date.now(), name: currentUser.name, authorId: currentUser.memberId || 0,
+          text: text, at: (now.getMonth() + 1) + '/' + now.getDate() + ' ' +
+            String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') };
+        gcList.push(temp);
+        gcDraft = '';
+        gcLoadedFor = date;
+        gcPaint();
+        google.script.run
+          .withSuccessHandler(function (res) {
+            temp._savedId = (res && res.comment) ? res.comment.id : 0;
+            gcList = gcList.filter(function (x) { return x.id !== temp.id; });
+            if (temp._cancelled) {
+              if (temp._savedId) {
+                google.script.run.withSuccessHandler(function () {}).withFailureHandler(function () {})
+                  .deleteGameComment(currentUser.token, date, temp._savedId);
+              }
+            } else if (res && res.comment && gcDate === date) {
+              gcList.push(res.comment);
+            }
+            gcPaint();
+          })
+          .withFailureHandler(function (err) {
+            gcList = gcList.filter(function (x) { return x.id !== temp.id; });
+            if (!temp._cancelled) gcDraft = text;
+            gcPaint();
+            if (temp._cancelled) return;
+            try { if (typeof handleAuthError === 'function' && handleAuthError(err)) return; } catch (e) {}
+            if (typeof showToast === 'function') {
+              showToast(typeof errText === 'function' ? errText(err, '댓글을 등록하지 못했어요. 다시 입력해 주세요.')
+                : '댓글을 등록하지 못했어요. 다시 입력해 주세요.', true, 4000);
+            }
+          })
+          .addGameComment(currentUser.token, date, text);
+      }
+      function gcDelete(id) {
+        var date = gcDate;
+        var target = null, atIdx = -1;
+        gcList.forEach(function (c, i) { if (Number(c.id) === Number(id)) { target = c; atIdx = i; } });
+        if (!target) return;
+        if (typeof askConfirm !== 'function') return;
+        askConfirm('이 댓글을 삭제할까요?', function () {
+          var savedId = target.id > 0 ? target.id : (target._savedId || 0);
+          if (!savedId) {
+            target._cancelled = true;
+            gcList = gcList.filter(function (x) { return x.id !== target.id; });
+            gcPaint();
+            return;
+          }
+          gcList = gcList.filter(function (x) { return Number(x.id) !== Number(savedId); });
+          gcPaint();
+          google.script.run
+            .withSuccessHandler(function () {})
+            .withFailureHandler(function (err) {
+              if (typeof errText === 'function' && /찾을 수 없/.test(errText(err, ''))) return;
+              gcList.splice(Math.min(atIdx < 0 ? gcList.length : atIdx, gcList.length), 0, target);
+              gcPaint();
+              try { if (typeof handleAuthError === 'function' && handleAuthError(err)) return; } catch (e) {}
+              if (typeof showToast === 'function') {
+                showToast(typeof errText === 'function' ? errText(err, '삭제하지 못했어요.') : '삭제하지 못했어요.', true, 4000);
+              }
+            })
+            .deleteGameComment(currentUser.token, date, savedId);
+        }, true);
+      }
+      document.addEventListener('click', function (e) {
+        if (!e.target.closest) return;
+        if (e.target.closest('[data-mc-gc-send]')) { gcSend(); return; }
+        var del = e.target.closest('[data-mc-gc-del]');
+        if (del) gcDelete(Number(del.getAttribute('data-mc-gc-del')));
+      });
+      window.fcGameCommentsRepaint = function () { try { gcPaint(); } catch (e) {} };
+
       window.fcMatchCardRepaint = function () { try { paint(); } catch (e) {} };
       function paint() {
         var card = ensure();
@@ -19774,6 +19961,7 @@
             '<button type="button" class="fc-mc-tile' + (cpStatus === '완료' ? ' is-done' : '') + '" data-mc-go="carpool" aria-label="내 카풀 ' + esc(cpStatus) + ', ' + esc(cpSub) + '"><span class="fc-mc-tile-head"><small>내 카풀</small><span class="fc-mc-cp-status' + cpStatusCls + '">' + esc(cpStatus) + '</span></span><b>' + esc(cpMain) + '</b><span>' + esc(cpSub) + '</span></button>' +
           '</div>';
         fitAttChips();
+        try { gcPaint(); } catch (e) {}
       }
 
       document.addEventListener('click', function (e) {
