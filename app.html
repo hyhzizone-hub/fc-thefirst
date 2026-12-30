@@ -304,7 +304,13 @@
               <button id="pos-edit-btn" onclick="togglePosEdit()" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 transition">수정</button>
             </div>
           </div>
-          <button onclick="logout()" class="text-xs text-blue-200 underline hover:text-white">로그아웃</button>
+          <div class="flex flex-col items-end gap-1 shrink-0">
+            <span id="my-fee-status" class="hidden text-right">
+              <span id="my-fee-year" class="block text-[10px] text-blue-200">회비</span>
+              <span id="my-fee-badge" class="inline-block text-[11px] font-bold px-2.5 py-1 rounded-full"></span>
+            </span>
+            <button onclick="logout()" class="text-xs text-blue-200 underline hover:text-white">로그아웃</button>
+          </div>
         </div>
 
         <!-- 포지션 수정 패널 (수정 버튼을 눌렀을 때만 표시) -->
@@ -838,7 +844,7 @@
       </div>
 
 
-      <!-- 회비 납부 (조회는 모두, 입력은 운영진만) -->
+      <!-- 회비 납부 (운영진 전용) -->
       <div id="fee-admin-card" class="bg-white p-4 rounded-2xl shadow-sm space-y-3">
         <div class="flex items-center justify-between gap-2">
           <h4 class="text-sm font-bold text-gray-800 flex items-center gap-2 min-w-0">
@@ -849,7 +855,7 @@
             <button type="button" onclick="feeAdminLoad()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 px-2.5 py-1.5 rounded-lg transition" title="새로고침"><i class="fa-solid fa-rotate-right"></i></button>
           </div>
         </div>
-        <p id="fee-sub" class="text-[11px] text-gray-400"></p>
+        <p id="fee-sub" class="text-[11px] text-gray-400">운영진만 볼 수 있어요.</p>
         <div id="fee-admin-body"><p class="text-xs text-gray-400 text-center py-4">불러오는 중...</p></div>
       </div>
 
@@ -1544,7 +1550,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.46';
+    var FC_BUILD = 'rev.47';
     window.FC_BUILD = FC_BUILD;
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
     // rev.37은 손을 뗄 때 막았는데, 실제 스크롤 때는 브라우저가 스크롤을
@@ -7968,7 +7974,7 @@
     }
 
 
-    // ===== 회비 납부 (조회는 모두, 입력은 운영진만) =====
+    // ===== 회비 납부 (운영진 전용) =====
     var feeData = null, feeFilter = 'ALL', feeBusy = false, feeOpenId = 0, feeYear = 0;
     function feeWon(n) { return (Number(n) || 0).toLocaleString('ko-KR') + '원'; }
     function feeToday() {
@@ -7993,7 +7999,7 @@
       if (window.scrollY !== st.win) window.scrollTo(0, st.win);
     }
     function feeAdminLoad() {
-      if (!(typeof currentUser !== 'undefined' && currentUser)) return;
+      if (!isAdminUser()) return;
       google.script.run
         .withSuccessHandler(function (res) { feeData = res; feeRender(); })
         .withFailureHandler(function (err) {
@@ -8005,6 +8011,26 @@
         .getFeeList(currentUser.token, { year: feeYear });
     }
     function feeSetFilter(k) { feeFilter = k; feeRender(); }
+    // 내 정보 카드 오른쪽 위 본인 회비 상태. 본인 것만 내려온다.
+    function loadMyFeeStatus() {
+      var box = document.getElementById('my-fee-status');
+      if (!box || !(typeof currentUser !== 'undefined' && currentUser)) return;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || !res.status) { box.classList.add('hidden'); return; }
+          var cls = res.status === '납부' ? 'text-emerald-700 bg-emerald-100'
+            : res.status === '일부 납부' ? 'text-amber-700 bg-amber-100'
+            : res.status === '면제' ? 'text-gray-600 bg-gray-200'
+            : 'text-rose-700 bg-rose-100';
+          var badge = document.getElementById('my-fee-badge');
+          badge.className = 'inline-block text-[11px] font-bold px-2.5 py-1 rounded-full ' + cls;
+          badge.textContent = res.status;
+          document.getElementById('my-fee-year').textContent = res.year + ' 회비';
+          box.classList.remove('hidden');
+        })
+        .withFailureHandler(function () { box.classList.add('hidden'); })
+        .getMyFeeStatus(currentUser.token);
+    }
     function feeSetYear(y) {
       feeYear = Number(y) || 0;
       feeOpenId = 0;
@@ -8091,7 +8117,6 @@
       if (!el || !feeData) return;
       var scrollSt = feeCaptureScroll(el);
       feeYear = feeData.year;
-      var admin = !!(feeData.canEdit || isAdminUser());
       var yearSlot = document.getElementById('fee-year-slot');
       if (yearSlot) yearSlot.innerHTML = feeYearHtml();
       var titleEl = document.getElementById('fee-title');
@@ -8099,10 +8124,9 @@
       var subEl = document.getElementById('fee-sub');
       if (subEl) subEl.textContent = '연회비 ' + feeWon(feeData.target) + ' · ' +
         Number(feeData.due.slice(5, 7)) + '월 ' + Number(feeData.due.slice(8, 10)) +
-        '일까지' + (admin ? ' · 입력은 운영진만 할 수 있어요.' : ' · 조회만 할 수 있어요.');
+        '일까지 · 운영진만 볼 수 있어요.';
       if (!feeData.started) {
-        el.innerHTML = admin ? feeStartHtml()
-          : '<p class="text-xs text-gray-400 text-center py-4">아직 시작 안 한 연도예요.</p>';
+        el.innerHTML = feeStartHtml();
         feeRestoreScroll(scrollSt);
         return;
       }
@@ -8129,29 +8153,26 @@
         '<div class="flex gap-2">' + btn('ALL', '전체') + btn('PAID', '납부') + btn('UNPAID', '미납') + '</div>' +
         '<div class="divide-y divide-gray-100">' +
         (shown.length ? shown.map(function (x) {
-          var inner = '<span class="min-w-0"><span class="block text-sm font-semibold text-gray-800 truncate">' + esc(x.label) +
+          return '<div id="fee-row-' + x.memberId + '">' +
+            '<button type="button" onclick="feePick(' + x.memberId + ')" class="w-full flex items-center justify-between gap-2 py-2.5 text-left">' +
+            '<span class="min-w-0"><span class="block text-sm font-semibold text-gray-800 truncate">' + esc(x.label) +
             ' <span class="text-[11px] font-normal text-gray-400">' + esc(x.team) + '</span></span>' +
             '<span class="block text-[11px] text-gray-400">' +
             (x.status === '면제' ? '회비 면제' : feeWon(x.paid) + ' / ' + feeWon(x.target)) +
             (x.date ? ' · ' + esc(x.date.slice(5).replace('-', '월 ')) + '일' : '') + '</span></span>' +
-            '<span class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full ' + feeStatusCls(x.status) + '">' + x.status + '</span>';
-          return '<div id="fee-row-' + x.memberId + '">' +
-            (admin
-              ? '<button type="button" onclick="feePick(' + x.memberId + ')" class="w-full flex items-center justify-between gap-2 py-2.5 text-left">' + inner + '</button>' +
-                (feeOpenId === x.memberId ? feeFormHtml(x) : '')
-              : '<div class="w-full flex items-center justify-between gap-2 py-2.5">' + inner + '</div>') +
+            '<span class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full ' + feeStatusCls(x.status) + '">' + x.status + '</span></button>' +
+            (feeOpenId === x.memberId ? feeFormHtml(x) : '') +
             '</div>';
         }).join('') : '<p class="text-xs text-gray-400 text-center py-4">해당하는 회원이 없어요.</p>') +
         '</div>' +
-        (admin ? '<div class="pt-1">' +
+        '<div class="pt-1">' +
           '<button type="button" id="fee-remind-btn" onclick="feeRemind()" class="w-full py-2.5 rounded-xl text-sm font-bold border border-gray-300 text-gray-700 transition disabled:opacity-50">미납자 알림 보내기</button>' +
-        '</div>' : '');
+        '</div>';
       feeRestoreScroll(scrollSt);
       requestAnimationFrame(function () { feeRestoreScroll(scrollSt); });
     }
     // 이름을 누르면 그 자리에서 입력 칸이 열린다. 다시 누르면 닫힌다.
     function feePick(memberId) {
-      if (!isAdminUser()) return;
       feeOpenId = (feeOpenId === memberId) ? 0 : memberId;
       feeRender();
     }
@@ -13303,6 +13324,7 @@
         { key: 'teams', icon: 'fa-people-group', color: '#2563eb', label: '팀 배정', find: function () { return document.getElementById('team-assign-card'); } },
         { key: 'tasks', icon: 'fa-list-check', color: '#4f46e5', label: '할 일', find: function () { return card; } },
         { key: 'discipline', icon: 'fa-gavel', color: '#e11d48', label: '징계', find: function () { return findCard('#dc-member'); } },
+        { key: 'fee', icon: 'fa-wallet', color: '#059669', label: '회비 납부', find: function () { return document.getElementById('fee-admin-card'); } },
         { key: 'pin', icon: 'fa-key', color: '#6b7280', label: '계정 보안', find: function () { return document.getElementById('pin-admin-card'); } },
         // 아래 세 가지는 앱 주인만 보임
         { key: 'push', icon: 'fa-bell', color: '#d97706', label: '알림 현황', find: function () { return window.fcIsOwner ? document.getElementById('push-status-card') : null; } },
@@ -13456,6 +13478,7 @@
         if (key === 'presence' && typeof loadPresence === 'function') loadPresence();
         if (key === 'stateval' && typeof seAdminLoad === 'function') seAdminLoad();
         if (key === 'withdraw' && typeof wdAdminLoad === 'function') wdAdminLoad();
+        if (key === 'fee' && typeof feeAdminLoad === 'function') feeAdminLoad();
       }
       // 다른 화면에서 특정 소메뉴 팝업으로 바로 열기 (예: 공지 [수정] → 관리 › 공지)
       window.openAdminSub = function (key) {
@@ -13727,7 +13750,7 @@
         if (closeTopModal()) return true;
         var pe = document.getElementById('pos-edit-panel');
         if (pe && !pe.classList.contains('hidden') && typeof togglePosEdit === 'function') { togglePosEdit(); return true; }
-        if (typeof currentView !== 'undefined' && ['roster-list','carpool','meet','random','suggest','rules','poll','prediction','fee','admin'].indexOf(currentView) >= 0) { switchView(window.fcMoreBackTarget ? window.fcMoreBackTarget() : 'more'); window.scrollTo(0, 0); return true; }
+        if (typeof currentView !== 'undefined' && ['roster-list','carpool','meet','random','suggest','rules','poll','prediction','admin'].indexOf(currentView) >= 0) { switchView(window.fcMoreBackTarget ? window.fcMoreBackTarget() : 'more'); window.scrollTo(0, 0); return true; }
         if (typeof currentView !== 'undefined' && currentView !== 'roster') { switchView('roster'); return true; }
         return false;   // 첫 화면이면 종료
       }
@@ -15431,6 +15454,7 @@
         deleteTaskComment: ['admDeleteTaskComment', 0, function (a) { return { id: a[1] }; }],
         getDisciplineList: ['admDisciplineList', 1, function () { return {}; }],
         getFeeList: ['admFeeList', 1, function (a) { return a[1] || {}; }],
+        getMyFeeStatus: ['admMyFeeStatus', 1, function (a) { return {}; }],
         startFee: ['admFeeStart', 0, function (a) { return a[1] || {}; }],
         saveFee: ['admFeeSave', 0, function (a) { return a[1] || {}; }],
         remindFee: ['admFeeRemind', 0, function (a) { return a[1] || {}; }],
@@ -19710,7 +19734,7 @@
       function $(id) { return document.getElementById(id); }
       if ($('fc-bottom-nav')) return;
 
-      var MORE_VIEWS = ['roster-list', 'carpool', 'meet', 'random', 'suggest', 'rules', 'poll', 'prediction', 'fee', 'admin'];
+      var MORE_VIEWS = ['roster-list', 'carpool', 'meet', 'random', 'suggest', 'rules', 'poll', 'prediction', 'admin'];
       var pendingMore = false;   // 더보기 칸을 눌러 이동 중인지
       var moreVia = false;       // 지금 화면이 더보기 쪽인지 (명단·설정처럼 홈 화면을 쓰는 경우 포함)
       var moreFromHome = false;  // 더보기 안 메뉴에 홈에서 바로 들어왔는지 (뒤로 가면 홈으로)
@@ -19780,7 +19804,6 @@
           '<button type="button" class="fc-more-tile" data-go="suggest"><i class="fa-solid fa-comments" style="color:#0d9488"></i><b>건의</b></button>' +
           '<button type="button" class="fc-more-tile" data-go="rules"><i class="fa-solid fa-scroll" style="color:#d97706"></i><b>회칙</b></button>' +
           '<button type="button" class="fc-more-tile hidden" id="fc-more-poll" data-go="poll"><i class="fa-solid fa-square-poll-vertical" style="color:#7c3aed"></i><b>투표</b></button>' +
-          '<button type="button" class="fc-more-tile hidden" id="fc-more-fee" data-go="fee"><i class="fa-solid fa-wallet" style="color:#059669"></i><b>회비 납부</b></button>' +
           '<button type="button" class="fc-more-tile hidden" id="fc-more-admin" data-go="admin"><i class="fa-solid fa-user-shield" style="color:#4f46e5"></i><b>관리</b><span class="fc-nav-badge hidden" id="fc-more-admin-badge">0</span></button>' +
         '</div>';
       if (main) main.appendChild(more);
@@ -19796,16 +19819,6 @@
       }
       if (main) main.appendChild(pollView);
 
-      /* ---------- 회비 납부 화면 (더보기에서 회원 누구나 조회, 입력은 운영진만) ---------- */
-      var feeView = document.createElement('div');
-      feeView.id = 'view-fee';
-      feeView.className = 'hidden space-y-4';
-      var feeCard = $('fee-admin-card');
-      if (feeCard) {
-        feeCard.style.display = '';
-        feeView.appendChild(feeCard);
-      }
-      if (main) main.appendChild(feeView);
 
       /* ---------- 아래 고정 메뉴 ---------- */
       var nav = document.createElement('nav');
@@ -19864,8 +19877,6 @@
         if (tile) tile.classList.toggle('hidden', !isAdmin);
         var pollTile = $('fc-more-poll');
         if (pollTile) pollTile.classList.toggle('hidden', !(typeof currentUser !== 'undefined' && currentUser));
-        var feeTile = $('fc-more-fee');
-        if (feeTile) feeTile.classList.toggle('hidden', !(typeof currentUser !== 'undefined' && currentUser));
       }
       var srcBadge = $('admin-tab-badge');
       if (srcBadge && window.MutationObserver) {
@@ -19896,7 +19907,6 @@
       var oSwitch = switchView;
       switchView = function (view) {
         if (view === 'poll' && !(typeof currentUser !== 'undefined' && currentUser)) view = 'roster';
-        if (view === 'fee' && !(typeof currentUser !== 'undefined' && currentUser)) view = 'roster';
         var prevView = currentView;
         var r = oSwitch.call(this, view);
         // 더보기 안 메뉴에 들어온 길을 기억: 더보기에서 왔으면 더보기로, 홈에서 바로 왔으면 홈으로 돌아감
@@ -19906,8 +19916,6 @@
           moreFromHome = false;
         }
         pollView.classList.toggle('hidden', currentView !== 'poll');
-        feeView.classList.toggle('hidden', currentView !== 'fee');
-        if (currentView === 'fee' && typeof feeAdminLoad === 'function') feeAdminLoad();
         if (pendingMore) { moreVia = true; pendingMore = false; }
         else moreVia = (currentView === 'more' || MORE_VIEWS.indexOf(currentView) >= 0);
         if (currentView === 'more') {
@@ -20875,6 +20883,7 @@
           return;
         }
         ensureCard();
+        if (typeof loadMyFeeStatus === 'function') loadMyFeeStatus();
         if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
         sheet.classList.remove('hidden');
         nameBtn.setAttribute('aria-expanded', 'true');
