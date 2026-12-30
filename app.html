@@ -295,7 +295,7 @@
 
       <!-- 내 프로필 카드 (로그인 시, 맨 위) -->
       <div id="my-profile-card" class="hidden bg-gradient-to-r from-blue-900 to-indigo-900 text-white p-4 rounded-2xl shadow-md space-y-3">
-        <div class="flex justify-between items-start">
+        <div class="flex justify-between items-stretch">
           <div>
             <span class="text-xs text-blue-200"><span id="my-category"></span></span>
             <div class="flex items-center gap-2 flex-wrap mt-0.5">
@@ -304,10 +304,10 @@
               <button id="pos-edit-btn" onclick="togglePosEdit()" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 transition">수정</button>
             </div>
           </div>
-          <div class="flex flex-col items-end gap-1 shrink-0">
+          <div class="flex flex-col items-end shrink-0">
             <span id="my-fee-status" class="hidden text-right">
-              <span id="my-fee-year" class="block text-[10px] leading-4 mb-0.5 text-blue-200">회비</span>
-              <span id="my-fee-badge" class="inline-block text-[11px] font-bold px-2.5 py-1 rounded-full"></span>
+              <span id="my-fee-year" class="block text-[10px] leading-4 text-blue-200">회비</span>
+              <span id="my-fee-badge" class="inline-block text-[11px] leading-4 font-bold px-2.5 py-0.5 rounded-full"></span>
             </span>
             <button onclick="logout()" class="text-xs text-blue-200 underline hover:text-white">로그아웃</button>
           </div>
@@ -1550,7 +1550,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 더보기 표시로 반영 확인
-    var FC_BUILD = 'rev.48';
+    var FC_BUILD = 'rev.49';
     window.FC_BUILD = FC_BUILD;
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
     // rev.37은 손을 뗄 때 막았는데, 실제 스크롤 때는 브라우저가 스크롤을
@@ -8017,18 +8017,24 @@
       if (!box || !(typeof currentUser !== 'undefined' && currentUser)) return;
       google.script.run
         .withSuccessHandler(function (res) {
-          if (!res || !res.status) { box.classList.add('hidden'); return; }
+          if (!res || !res.status) { box.classList.add('hidden'); box.style.display = 'none'; return; }
           var cls = res.status === '납부' ? 'text-emerald-700 bg-emerald-100'
             : res.status === '일부 납부' ? 'text-amber-700 bg-amber-100'
             : res.status === '면제' ? 'text-gray-600 bg-gray-200'
             : 'text-rose-700 bg-rose-100';
           var badge = document.getElementById('my-fee-badge');
-          badge.className = 'inline-block text-[11px] font-bold px-2.5 py-1 rounded-full ' + cls;
+          badge.className = 'inline-block text-[11px] leading-4 font-bold px-2.5 py-0.5 rounded-full ' + cls;
           badge.textContent = res.status;
           document.getElementById('my-fee-year').textContent = res.year + ' 회비';
           box.classList.remove('hidden');
+          box.style.display = 'flex';
+          box.style.flexDirection = 'column';
+          box.style.alignItems = 'flex-end';
+          box.style.justifyContent = 'space-between';
+          box.style.flex = '1';
+          box.style.paddingBottom = '4px';
         })
-        .withFailureHandler(function () { box.classList.add('hidden'); })
+        .withFailureHandler(function () { box.classList.add('hidden'); box.style.display = 'none'; })
         .getMyFeeStatus(currentUser.token);
     }
     function feeSetYear(y) {
