@@ -951,8 +951,10 @@
         <button id="sub-assist" onclick="setStatsSub('assist')" class="py-1.5 rounded-full transition whitespace-nowrap">도움</button>
         <button id="sub-attack" onclick="setStatsSub('attack')" class="py-1.5 rounded-full transition whitespace-nowrap">공격P</button>
         <button id="sub-mom" onclick="setStatsSub('mom')" class="py-1.5 rounded-full transition whitespace-nowrap">M.O.M</button>
-        <button id="sub-defender" onclick="setStatsSub('defender')" class="py-1.5 rounded-full transition whitespace-nowrap">수비수</button>
-        <button id="sub-keeper" onclick="setStatsSub('keeper')" class="py-1.5 rounded-full transition whitespace-nowrap">골키퍼</button>
+        <button id="sub-posFW" onclick="setStatsSub('posFW')" class="py-1.5 rounded-full transition whitespace-nowrap">FW</button>
+        <button id="sub-posMF" onclick="setStatsSub('posMF')" class="py-1.5 rounded-full transition whitespace-nowrap">MF</button>
+        <button id="sub-posDF" onclick="setStatsSub('posDF')" class="py-1.5 rounded-full transition whitespace-nowrap">DF</button>
+        <button id="sub-posGK" onclick="setStatsSub('posGK')" class="py-1.5 rounded-full transition whitespace-nowrap">GK</button>
         <button id="sub-devotion" onclick="setStatsSub('devotion')" class="py-1.5 rounded-full transition whitespace-nowrap">헌신</button>
       </div>
 
@@ -1561,7 +1563,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.79';
+    var FC_BUILD = 'rev.80';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -3880,15 +3882,13 @@
               : 'bg-white text-gray-700 border-gray-300 hover:bg-violet-50'
             }">${saved ? '<i class="fa-solid fa-check mr-1"></i>' : ''}${esc(partLabel(m, idx))}</button>`;
           }).join('');
-          const changed = (pick && !pickSame(pick, m.myVote, m.myVoteId)) || defChanged(m);
-          const myD = m.myDef || {};
-          const anySaved = m.myVote || myD.D || myD.G;
-          const mySummary = [m.myVote ? 'M.O.M ' + esc(m.myVote) : '', myD.D ? '수비수 ' + esc(myD.D) : ''].filter(Boolean).join(' · ');
+          const changed = !!(pick && !pickSame(pick, m.myVote, m.myVoteId));
+          const anySaved = !!m.myVote;
+          const mySummary = m.myVote ? 'M.O.M ' + esc(m.myVote) : '';
           voteArea = `
             <p class="text-[11px] text-gray-500">뽑을 선수를 고른 뒤 맨 아래 <b>[투표 완료]</b>를 눌러주세요. (마감 전까지 변경 가능)</p>
             <p class="text-[11px] font-bold text-gray-600"><i class="fa-solid fa-crown text-amber-500 mr-1"></i>M.O.M <span class="font-normal text-gray-400">(${winOnly ? '승리 팀 선수 중 · ' : ''}본인 제외)</span></p>
             <div class="flex flex-wrap gap-1">${chips}</div>
-            ${defPickHtml(m)}
             <div class="flex items-center justify-between gap-2 pt-1">
               <span class="text-[11px] ${anySaved ? 'text-emerald-600 font-bold' : 'text-gray-400'}">${anySaved ? '<i class="fa-solid fa-circle-check mr-1"></i>내 투표: ' + mySummary : '아직 투표하지 않았어요'}</span>
               <button onclick="submitVote(${id})" ${changed ? '' : 'disabled'} class="shrink-0 px-4 py-2 rounded-xl text-xs font-bold transition ${
@@ -3950,7 +3950,6 @@
             ${detailHtml}
           </div>
           ${momHtml}
-          ${defVoteHtml(m)}
           ${adminBtns}
         </div>`;
     }
@@ -4016,7 +4015,7 @@
 
     // 후보를 누르면 선택만 하고, [투표 완료]를 눌러야 저장
     const momPick = {};
-    /* ----- 오늘의 수비수 · 오늘의 골키퍼 (투표하는 사람의 상대 팀 선수 중에서, 팀마다 1명씩 선정) ----- */
+    /* ----- 팀 구분 도우미 (참가 인원 보기 등에서 사용) ----- */
     // 참가자 인덱스 -> 팀 번호
     function defTeamMap(m) {
       const out = {};
@@ -4040,89 +4039,7 @@
       const hits = parts.map((n, i) => i).filter(i => parts[i] === currentUser.name);
       return hits.length === 1 && !Number(ids[hits[0]]) ? hits[0] : -1;
     }
-    function defSides(m) {
-      const a = /^([12])팀$/.exec(String(m.team1).replace(/\s/g, '')), b = /^([12])팀$/.exec(String(m.team2).replace(/\s/g, ''));
-      return (a && b && a[1] !== b[1]) ? { t1: a[1], t2: b[1] } : null;
-    }
-    // 후보 참가자 인덱스 목록
-    function defCandidates(m, kind, oppTeam) {
-      const tm = defTeamMap(m);
-      if (kind === 'D') return (m.participants || []).map((n, i) => i).filter(i => tm[i] === oppTeam);
-      const sides = defSides(m), out = [];
-      if (!sides) return out;
-      (m.quarters || []).forEach(q => {
-        [[q.gk1, q.gk1Id, sides.t1], [q.gk2, q.gk2Id, sides.t2]].forEach(([n, gid, t]) => {
-          if (!n || t !== oppTeam) return;
-          const idx = (m.participants || []).findIndex((x, i) =>
-            x === n && (!Number(gid) || Number((m.participantIds || [])[i]) === Number(gid)));
-          if (idx >= 0 && out.indexOf(idx) < 0) out.push(idx);
-        });
-      });
-      return out;
-    }
-    function defVoteHtml(m) {
-      if (!m.defVote) return '';
-      const label = { D: '오늘의 수비수', G: '오늘의 골키퍼' };
-      const icon = { D: 'fa-shield-halved text-sky-600', G: 'fa-hand text-emerald-600' };
-      if (m.momStatus === '마감') {
-        const r = m.defResult || {};
-        const line = k => {
-          const parts = ['1', '2'].map(t => (r[k] && r[k][t] && r[k][t].length)
-            ? `<span class="font-bold ${t === '1' ? 'text-pink-600' : 'text-cyan-700'}">${t}팀</span> ${r[k][t].map(x => esc(x.label || x.name)).join(', ')} <span class="text-gray-400">${r[k][t][0].votes}표</span>` : '').filter(Boolean);
-          return parts.length ? `<p class="text-xs text-gray-700"><i class="fa-solid ${icon[k]} mr-1"></i><b>${label[k]}</b> · ${parts.join(' · ')}</p>` : '';
-        };
-        const body = line('D');
-        return body ? `<div class="rounded-xl bg-sky-50 border border-sky-100 p-3 space-y-1">${body}</div>` : '';
-      }
-      return '';
-    }
-    // 투표 중: 수비수·골키퍼 고르기 (저장은 M.O.M과 함께 [투표 완료]로)
-    const defPick = {};
-    function defPickHtml(m) {
-      if (!m.defVote || !m.canVote || !currentUser) return '';
-      const label = { D: '오늘의 수비수', G: '오늘의 골키퍼' };
-      const icon = { D: 'fa-shield-halved text-sky-600', G: 'fa-hand text-emerald-600' };
-      const mine = defTeamMap(m)[myPartIdx(m)];
-      if (!mine) return '';
-      const opp = mine === '1' ? '2' : '1';
-      const my = m.myDef || {}, myId = m.myDefId || {}, pk = defPick[m.id] || {};
-      const block = k => {
-        const cands = defCandidates(m, k, opp);
-        if (!cands.length) return k === 'G' ? `<p class="text-[11px] text-gray-400"><i class="fa-solid ${icon[k]} mr-1"></i>${label[k]}: 상대 팀 GK 기록이 없어요.</p>` : '';
-        const pick = pk[k] !== undefined ? pk[k]
-          : (my[k] ? { name: my[k], memberId: Number(myId[k]) || 0 } : null);
-        return `<div class="space-y-1 pt-1">
-          <p class="text-[11px] font-bold text-gray-600"><i class="fa-solid ${icon[k]} mr-1"></i>${label[k]} <span class="font-normal text-gray-400">(${opp}팀 중)</span></p>
-          <div class="flex flex-wrap gap-1">${cands.map(idx => {
-            const n = m.participants[idx], pid = Number((m.participantIds || [])[idx]) || 0;
-            const saved = !!my[k] && pickSame({ name: n, memberId: pid }, my[k], myId[k]);
-            const isPick = !!pick && pickSame(pick, n, pid);
-            const pending = isPick && !saved;
-            return `<button onclick="castDef(${Number(m.id)}, '${k}', ${idx})" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-              saved && isPick ? 'bg-sky-600 text-white border-sky-600 shadow'
-              : pending ? 'bg-sky-50 text-sky-700 border-sky-500 border-dashed ring-2 ring-sky-200'
-              : saved ? 'bg-sky-100 text-sky-500 border-sky-300'
-              : 'bg-white text-gray-700 border-gray-300 hover:bg-sky-50'}">${saved ? '<i class="fa-solid fa-check mr-1"></i>' : ''}${esc(partLabel(m, idx))}</button>`;
-          }).join('')}</div></div>`;
-      };
-      return block('D');   // 골키퍼 투표는 없어짐 (올해의 골키퍼 = 무실점 쿼터)
-    }
-    function defChanged(m) {
-      const pk = defPick[m.id] || {}, my = m.myDef || {}, myId = m.myDefId || {};
-      return ['D'].some(k => pk[k] !== undefined && !pickSame(pk[k], my[k] || '', myId[k]));
-    }
-    function castDef(matchId, kind, idx) {
-      if (!currentUser) return;
-      const m = matches.find(x => Number(x.id) === Number(matchId));
-      if (!m) return;
-      const cand = partPick(m, idx);
-      if (!cand.name) return;
-      const pk = defPick[m.id] || (defPick[m.id] = {});
-      if (pickSame(cand, (m.myDef || {})[kind] || '', (m.myDefId || {})[kind])) delete pk[kind];
-      else pk[kind] = cand;
-      renderMatches();
-    }
-
+    // 오늘의 수비수 투표는 삭제됨 (기존 표 자료는 서버에 그대로 둠)
     function castVote(matchId, idx) {
       if (!currentUser) { openLoginModal(); return; }
       const m = matches.find(x => Number(x.id) === Number(matchId));
@@ -4139,11 +4056,9 @@
       if (!m) return;
       const cand = momPick[m.id];
       const momChanged = !!cand && !pickSame(cand, m.myVote, m.myVoteId);
-      const pk = defPick[m.id] || {}, my = m.myDef || {}, myId = m.myDefId || {};
-      const defs = ['D'].filter(k => pk[k] !== undefined && !pickSame(pk[k], my[k] || '', myId[k]));
-      if (!momChanged && !defs.length) return;
+      if (!momChanged) return;
 
-      const hadAny = !!(m.myVote || my.D || my.G);
+      const hadAny = !!m.myVote;
       const prevMom = m.myVote;
       if (momChanged) {
         m.myVote = cand.name;
@@ -4164,17 +4079,12 @@
           }
         }
       }
-      m.myDef = Object.assign({}, my);
-      m.myDefId = Object.assign({}, myId);
-      defs.forEach(k => { m.myDef[k] = pk[k].name; m.myDefId[k] = pk[k].memberId || 0; });
       delete momPick[m.id];
-      delete defPick[m.id];
       renderMatches();
 
       const run = (fn, args) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...args));
       const jobs = [];
-      if (momChanged) jobs.push(() => run('voteMom', [currentUser.token, matchId, cand]));
-      defs.forEach(k => jobs.push(() => run('voteDefense', [currentUser.token, matchId, k, pk[k]])));
+      jobs.push(() => run('voteMom', [currentUser.token, matchId, cand]));
       jobs.reduce((p, j) => p.then(j), Promise.resolve())
         .then(() => { showToast(hadAny ? '투표를 바꿨어요.' : '투표 완료! 고마워요.'); loadMatches(); })
         .catch(err => { if (handleAuthError(err)) return; showToast(errText(err, '투표에 실패했어요.'), true, 4000); loadMatches(); });
@@ -4994,7 +4904,8 @@
     /* ====================================================
        통계 (결산 / 출석 / 순위 / 전적)
        ==================================================== */
-    const RANK_SUBS = ['goal', 'assist', 'attack', 'mom', 'defender', 'keeper', 'devotion'];
+    const RANK_SUBS = ['goal', 'assist', 'attack', 'mom', 'posFW', 'posMF', 'posDF', 'posGK', 'devotion'];
+    const POS_SUBS = ['posFW', 'posMF', 'posDF', 'posGK'];
     let lastRankSub = 'goal';   // [순위]를 누르면 마지막에 본 순위로
     function updateSubStyles() {
       const inRank = RANK_SUBS.includes(statsSub);
@@ -5129,11 +5040,47 @@
             ${cell('<i class="fa-solid fa-futbol text-orange-500"></i>', '득점', ready ? `${v(g, 'year')}골` : '…', `통산 ${v(g, 'total')}${ready ? '골' : ''}`, 'bg-orange-50')}
             ${cell('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', '도움', ready ? `${v(a, 'year')}도움` : '…', `통산 ${v(a, 'total')}${ready ? '도움' : ''}`, 'bg-sky-50')}
             ${cell('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', ready ? `${v(m, 'year')}회` : '…', `통산 ${v(m, 'total')}${ready ? '회' : ''}`, 'bg-violet-50')}
-            ${cell('<i class="fa-solid fa-shield-halved text-sky-600"></i>', '오늘의 수비수', ready ? `${v(df, 'year')}회` : '…', `통산 ${v(df, 'total')}${ready ? '회' : ''}`, 'bg-blue-50')}
             ${cell('<i class="fa-solid fa-hand text-emerald-600"></i>', '골키퍼', ready ? `${v(gk, 'year')}점` : '…', `통산 ${v(gk, 'total')}${ready ? '점' : ''}`, 'bg-emerald-50')}
             ${cell('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', ready ? `${v(d, 'year')}점` : '…', `통산 ${v(d, 'total')}${ready ? '점' : ''}`, 'bg-rose-50')}
           </div>
         </div>`;
+    }
+
+    // 포지션별 종합 점수(FW·MF·DF·GK): 시즌 경기 기록으로 화면에서 계산.
+    // 자료가 아직 없으면 받아 온 뒤 결산·순위를 다시 그린다.
+    var posScoreMs = { year: '', list: null, busy: false };
+    function seasonPosAll() {
+      const year = String(selectedYear);
+      let list = null;
+      if (typeof matchesLoadedYear !== 'undefined' && matchesLoadedYear === Number(year) && matches && matches.length) list = matches;
+      else if (posScoreMs.year === year && posScoreMs.list) list = posScoreMs.list;
+      if (!list) {
+        if (!posScoreMs.busy) {
+          posScoreMs.busy = true;
+          google.script.run
+            .withSuccessHandler(function (res) {
+              posScoreMs.busy = false;
+              if (res && res.list) { posScoreMs = { year: year, list: res.list, busy: false }; }
+              if (String(selectedYear) !== year) return;
+              if (statsSub === 'summary') renderSeasonWrap();
+              else if (POS_SUBS.includes(statsSub)) renderRecordStats();
+            })
+            .withFailureHandler(function () { posScoreMs.busy = false; })
+            .getMatches(currentUser ? currentUser.token : '', year);
+        }
+        return null;
+      }
+      if (!statsReady() || typeof window.fcRadarAll !== 'function') return null;
+      const sm = list.filter(m => m.type !== '출석' && String(m.date || '').slice(0, 4) === year);
+      const all = window.fcRadarAll(sm);
+      if (all.lack) return { lack: true, need: all.need };
+      const members = players.filter(p => !p.isGuest && !p.isCompanion && Number(p.memberId) && all.byId[Number(p.memberId)]);
+      const itemsOf = g => members.map(p => ({
+        name: p.name, label: nameLabelOf(p), memberId: p.memberId,
+        value: window.fcPosScore(all.byId[Number(p.memberId)], g,
+          window.fcGroupAdj(all.detailById[Number(p.memberId)], g)) || 0
+      }));
+      return { FW: itemsOf('FW'), MF: itemsOf('MF'), DF: itemsOf('DF'), GK: itemsOf('GK') };
     }
 
     // 1위(공동 포함) 찾기
@@ -5189,9 +5136,10 @@
       const topAttend = topOf(members.map(p => ({ name: p.name, label: nameLabelOf(p), memberId: p.memberId, value: p.playedCount })));
       const topGoal = ready ? topOf(recordStats.goals.map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
       const topAssist = ready ? topOf(recordStats.assists.map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
-      const topMom = ready ? topOf((recordStats.mom || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
-      const topDefender = ready ? topOf((recordStats.defender || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
-      const topKeeper = ready ? topOf((recordStats.keeper || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
+      const posAll = ready ? seasonPosAll() : null;
+      const posTop = g => (posAll && !posAll.lack) ? topOf(posAll[g]) : null;
+      const posText = g => !ready || !posAll ? '집계 중…' : (posAll.lack ? '자료 부족' : topText(posTop(g), '점', true));
+      const topFW = posTop('FW'), topMF = posTop('MF'), topDF = posTop('DF'), topGK = posTop('GK');
       const topDevotion = ready ? topOf((recordStats.devotion || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
       const row = (label, value, bg, icon) => `
         <div class="flex items-center justify-between gap-3 py-2 px-3 rounded-xl ${bg || 'bg-gray-50'}">
@@ -5235,9 +5183,10 @@
             ${row('득점왕', topText(topGoal, '골', true), 'bg-orange-50', 'fa-crown text-orange-500')}
             ${row('도움왕', topText(topAssist, '도움', true), 'bg-sky-50', 'fa-handshake text-sky-600')}
             ${row('헌신왕', topText(topDevotion, '점', true), 'bg-rose-50', 'fa-hand-holding-heart text-rose-500')}
-            ${row('올해의 선수', topText(topMom, '회', true), 'bg-violet-50', 'fa-trophy text-violet-600')}
-            ${row('올해의 수비수', topText(topDefender, '회', true), 'bg-blue-50', 'fa-shield-halved text-blue-600')}
-            ${row('올해의 골키퍼', topText(topKeeper, '점', true), 'bg-emerald-50', 'fa-hand text-emerald-600')}
+            ${row('올해의 공격수', posText('FW'), 'bg-red-50', 'fa-futbol text-red-500')}
+            ${row('올해의 미드필더', posText('MF'), 'bg-sky-50', 'fa-arrows-left-right text-sky-600')}
+            ${row('올해의 수비수', posText('DF'), 'bg-blue-50', 'fa-shield-halved text-blue-600')}
+            ${row('올해의 골키퍼', posText('GK'), 'bg-amber-50', 'fa-hand text-amber-600')}
           </div>
           <p class="text-[11px] text-gray-400 mt-2">게스트 제외</p>
         </div>`;
@@ -5253,8 +5202,8 @@
       document.getElementById('basis-total').className = 'py-2 rounded-lg transition ' +
         (total ? 'bg-white text-blue-900 shadow-sm' : 'text-gray-500 hover:text-gray-700');
 
-      const titles = { goal: '득점 순위', assist: '도움 순위', attack: '경기당 공격포인트 순위', mom: 'M.O.M 순위', defender: '오늘의 수비수 선정 순위', keeper: '골키퍼 포인트 순위', devotion: '헌신 순위 (GK·심판 1점 + 카풀 운전 0.5점)' };
-      const scope = total ? '통산' : `${selectedYear} 시즌`;
+      const titles = { goal: '득점 순위', assist: '도움 순위', attack: '경기당 공격포인트 순위', mom: 'M.O.M 순위', posFW: 'FW 점수 순위', posMF: 'MF 점수 순위', posDF: 'DF 점수 순위', posGK: 'GK 점수 순위', devotion: '헌신 순위 (GK·심판 1점 + 카풀 운전 0.5점)' };
+      const scope = POS_SUBS.includes(statsSub) ? `${selectedYear} 시즌` : (total ? '통산' : `${selectedYear} 시즌`);
       document.getElementById('rs-title').textContent = `${scope} · ${titles[statsSub] || ''}`;
 
       // 공통 형태: { name, value(현재 기준), other(반대 기준), label, sub }
@@ -5275,24 +5224,24 @@
           sub: total ? `${selectedYear} 시즌 ${x.year}${unit}` : `통산 ${x.total}${unit}`
         }));
         summary = `${matchNum}경기 · 총 ${sum(items.map(i => i.value))}${unit}`;
-      } else if (statsSub === 'keeper') {
-        items = (recordStats.keeper || []).map(x => ({
+      } else if (POS_SUBS.includes(statsSub)) {
+        const g = statsSub.slice(3);
+        const posAll = seasonPosAll();
+        if (!posAll) {
+          document.getElementById('rs-summary').textContent = '';
+          document.getElementById('rs-list').innerHTML = '<p class="text-xs text-gray-400 py-4 text-center">불러오는 중...</p>';
+          return;
+        }
+        if (posAll.lack) {
+          document.getElementById('rs-summary').textContent = '';
+          document.getElementById('rs-list').innerHTML = '<p class="text-sm text-gray-400 py-6 text-center">자료 부족 · ' + posAll.need + '경기 이상 출전하면 보여요.</p>';
+          return;
+        }
+        items = posAll[g].map(x => ({
           name: x.label || x.name, memberId: x.memberId,
-          value: total ? x.total : x.year,
-          other: total ? x.year : x.total,
-          label: `${total ? x.total : x.year}점`,
-          sub: total ? '' : `통산 ${x.total}점`
+          value: x.value, other: 0, label: x.value + '점', sub: ''
         }));
-        summary = '무실점 3점 · 1실점 2점 · 2실점 1점';
-      } else if (statsSub === 'defender') {
-        items = (recordStats.defender || []).map(x => ({
-          name: x.label || x.name, memberId: x.memberId,
-          value: total ? x.total : x.year,
-          other: total ? x.year : x.total,
-          label: `${total ? x.total : x.year}회`,
-          sub: total ? `${selectedYear} 시즌 ${x.year}회` : `통산 ${x.total}회`
-        }));
-        summary = `총 ${sum(items.map(i => i.value))}회 선정 · 경기마다 팀별 1명`;
+        summary = `${selectedYear} 시즌 ${g} 종합 점수 · 높은 순`;
       } else if (statsSub === 'mom') {
         items = recordStats.mom.map(x => ({
           name: x.label || x.name, memberId: x.memberId,
@@ -12295,7 +12244,6 @@
       tile('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', '도움', d.assists + '도움', d.assistRank, d.ready ? '통산 ' + (d.rs.assist.total || 0) + '도움' : '', 'bg-sky-50') +
       tile('<i class="fa-solid fa-link text-sky-500"></i>', '미드필더 · 득점 참여', d.midInvolved == null ? '-' : d.midInvolved + '회', d.midRank, '득점·도움으로 참여한 골', 'bg-sky-50') +
       tile('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', d.mom + '회', d.momRank, d.ready ? '통산 ' + (d.rs.mom.total || 0) + '회' : '', 'bg-violet-50') +
-      tile('<i class="fa-solid fa-shield-halved text-sky-600"></i>', '오늘의 수비수', d.defA + '회', d.defRank, d.ready ? '통산 ' + (d.rs.def.total || 0) + '회' : '', 'bg-blue-50') +
       tile('<i class="fa-solid fa-lock text-blue-600"></i>', '수비 · 무실점 쿼터', d.defClean == null ? '-' : d.defClean + '쿼터', d.defCleanRank, '참가 경기 기준', 'bg-blue-50') +
       tile('<i class="fa-solid fa-hand text-emerald-600"></i>', '골키퍼', d.gkA + '점', d.gkaRank, d.ready ? '통산 ' + (d.rs.gka.total || 0) + '점' : '', 'bg-emerald-50') +
       tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ) + '점', d.devRank, 'GK ' + (d.ready ? (d.rs.dev.gkYear || 0) : d.gkQ) + ' · 심판 ' + (d.ready ? (d.rs.dev.refYear || 0) : d.refQ) + ' · 카풀 ' + (d.ready ? (d.rs.dev.cpYear || 0) : 0), 'bg-rose-50') +
@@ -16037,7 +15985,6 @@
         addGameComment: ['gameCommentAdd', 0, function (a) { return { date: a[1], text: a[2] }; }],
         deleteGameComment: ['gameCommentDelete', 0, function (a) { return { date: a[1], id: a[2] }; }],
         voteMom: ['voteMom', 0, function (a) { return { matchId: a[1], candidate: a[2] }; }],
-        voteDefense: ['voteDefense', 0, function (a) { return { matchId: a[1], kind: a[2], candidate: a[3] }; }],
         adminUpdateMatch: ['matchUpdate', 0, function (a) { return { id: a[1], data: a[2] }; }],
         adminDeleteMatch: ['matchDelete', 0, function (a) { return { id: a[1] }; }],
         getFormation: ['formationGet', 1, function (a) { return { team: a[1], board: a[2] }; }],
@@ -19227,7 +19174,6 @@
             tile(G, '득점', 'text-orange-600') +
             tile(A, '도움', 'text-sky-600') +
             tile(MOM, 'M.O.M', 'text-violet-600') +
-            tile(DEF, '오늘의 수비수', 'text-sky-700') +
             tile(GKA + '점', '골키퍼', 'text-emerald-600') +
             tile(dev == null ? '-' : dev, '헌신') +
           '</div>' +
@@ -22480,7 +22426,7 @@
     })();
 </script>
 <script>
-    /* ===== 홈 오늘의 기록 + M.O.M·오늘의 수비수 투표 카드 =====
+    /* ===== 홈 오늘의 기록 + M.O.M 투표 카드 =====
        경기 기록 화면과 같은 자료·같은 선택 상태를 써서 양쪽이 바로 맞춰진다. */
     (function () {
       function $(id) { return document.getElementById(id); }
@@ -22875,7 +22821,6 @@
           return '<section class="fc-hv-card" aria-label="투표 결과">' + head +
             '<div class="fc-hv-result"><i class="fa-solid fa-crown" style="color:#f59e0b;margin-right:5px;"></i>' + mom +
             (tally ? '<div class="fc-hv-note">' + tally + '</div>' : '') + '</div>' +
-            (typeof defVoteHtml === 'function' ? '<div class="fc-hv-sec">' + defVoteHtml(m) + '</div>' : '') +
             '</section>';
         }
         if (!m.canVote) {
@@ -22897,17 +22842,13 @@
           return '<button type="button" class="fc-hv-chip fc-hv-pick' + cls + '" data-hv-mom="' + idx + '">' +
             (saved ? '<i class="fa-solid fa-check" style="margin-right:4px;"></i>' : '') + esc(partLabel(m, idx)) + '</button>';
         }).join('');
-        var changed = (pick && !pickSame(pick, m.myVote, m.myVoteId)) ||
-          (typeof defChanged === 'function' && defChanged(m));
-        var myD = m.myDef || {};
-        var anySaved = m.myVote || myD.D;
-        var summary = [m.myVote ? 'M.O.M ' + esc(m.myVote) : '', myD.D ? '수비수 ' + esc(myD.D) : '']
-          .filter(Boolean).join(' · ');
+        var changed = !!(pick && !pickSame(pick, m.myVote, m.myVoteId));
+        var anySaved = !!m.myVote;
+        var summary = m.myVote ? 'M.O.M ' + esc(m.myVote) : '';
         return '<section class="fc-hv-card" aria-label="오늘의 투표">' + head +
           '<div class="fc-hv-sec"><p class="fc-hv-label"><i class="fa-solid fa-crown" style="color:#f59e0b;margin-right:5px;"></i>M.O.M' +
           '<span style="font-weight:700;color:#a1a1aa;"> (' + (winOnly ? '승리 팀 선수 중 · ' : '') + '본인 제외)</span></p>' +
           '<div class="fc-hv-chips">' + chips + '</div></div>' +
-          (typeof defPickHtml === 'function' ? defPickHtml(m) : '') +
           '<div class="fc-hv-foot"><span>' + (anySaved ? '내 투표: ' + summary : '아직 투표하지 않았어요') + '</span>' +
           '<button type="button" class="fc-hv-submit" id="fc-hv-submit"' + (changed ? '' : ' disabled') + '>' +
           (anySaved ? '투표 변경' : '투표 완료') + '</button></div></section>';
