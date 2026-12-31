@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.101';
+    var FC_BUILD = 'rev.102';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11695,20 +11695,17 @@
 
   /* ===== 선수 지표 육각형 (공격·미드필더·수비·골키퍼·성실·헌신) =====
      전체 회원 평균 75점, 편차 1만큼 10점, 최소 50점·최대 100점.
-     전부 쿼터별 기준. 가중치(합 10): ATK 득점6·도움3·실점억제1,
-     MID 도움5·득점3·실점억제2, DEF 실점억제6·무실점3·공격참여1,
-     GK 골키퍼포인트8·실점억제2. 공격참여는 뛴 쿼터 팀 득점과
-     본인 득점·도움 참여를 함께 본다.
-     지표는 실제 뛴 포지션 기준으로만 높게 나온다. 본인 포지션
-     지표는 평균 75점에서 전체 가중치로 계산하고, 다른 포지션
-     지표는 기본점 60점에서 시작해 겹치는 작은 가중치만큼만
-     더한다. 예를 들어 FW로 전 쿼터를 뛰면 ATK는 전체,
-     DEF는 60점 근처에서 실점억제1만큼(편차의 1/10),
-     MID는 60점대에서 도움3만큼(3/10)만 반영된다. DF는 ATK에
-     공격참여1, MF는 DEF에 실점억제2만큼만 반영된다. 2026년은
-     명단 포지션 가정, 2027년부터는 실제 전술 배치 쿼터 비율로
-     섞는다. 많이 뛴 포지션일수록 기본점이 75점에 가까워진다.
-     골키퍼 실제 기록이 있으면 GK는 전체 반영한다.
+     ATK·MID·DEF는 쿼터마다 뛴 포지션으로 포인트를 쌓아 쿼터 수로
+     나눈 값을 편차로 바꾼다.
+     ATK 포인트: 득점 FW5·MF4·DF3·GK2, 도움 FW3·MF3·DF2·GK1,
+       팀 득점 FW0.3·MF0.2·DF0.1.
+     MID 포인트: 도움 MF5·FW3·DF3·GK1, 득점 MF3·FW2·DF2·GK1,
+       팀 득점 MF0.3·FW0.2·DF0.2. 팀 득점을 조금 반영해 골에 직접
+       관여가 없는 수비수도 ATK와 MID 점수가 갈린다.
+     DEF 포인트(실점 0/1/2골 이상): DF 5/4/3, MF 3/2/1,
+       FW 2/1/0, GK 4/3/2.
+     GK·ATT·COM은 기존대로다. GK 실제 기록이 있으면 전체 반영하고,
+     없으면 60점 근처에 둔다.
      통계 점수 원본은 쓰지 않고 이미 불러온 기록으로만 계산한다. */
   function fcRadarZ(values) {
     var n = values.length;
@@ -11724,17 +11721,21 @@
       return Math.max(50, Math.min(100, Math.round(75 + 10 * z)));
     });
   }
-  /* ----- 포지션별 종합 점수: ATK·MID·DEF·GK만, ATT·COM 제외.
-     FW·MF·DF·GK 종합은 해당 지표 그대로다(FW=ATK·MF=MID·DF=DEF·GK=GK).
-     다른 지표를 섞거나 세부 보정을 더하면 지표 순서와 종합 순서가
-     뒤집힌다(DEF가 가장 높은데 DF가 FW보다 낮아지는 식). 세부
-     포지션(RW·CB 등) 점수만 가중치와 세부 보정을 쓴다. ----- */
+  /* ----- 포지션별 종합 점수: ATK·MID·DEF 세 지표를 섞는다.
+     FW는 ATK6·MID3·DEF1, MF는 MID6·ATK2·DEF2,
+     DF는 DEF6·MID3·ATK1, GK는 GK 지표 그대로다. ATT·COM은 뺀다.
+     세부 포지션은 가중치를 조금씩 바꾼다. RW·LW는 ATK7·MID2·DEF1,
+     ST는 ATK8·MID1·DEF1, CAM은 MID6·ATK3·DEF1,
+     CDM은 MID5·DEF4·ATK1, CB는 DEF8·MID1·ATK1,
+     LB·RB는 DEF6·MID3·ATK1이다. CM은 MF와 같게, LM·RM은
+     ATK3·MID5·DEF2, LWB·RWB는 ATK2·MID3·DEF5로 둔다.
+     세부 포지션 점수에는 실제 기록 보정값을 더한다. ----- */
   var FC_POS_W = {
-    ST: [0.85, 0.15, 0, 0], LW: [0.75, 0.25, 0, 0], RW: [0.75, 0.25, 0, 0], FW: [1, 0, 0, 0],
-    CAM: [0.2, 0.7, 0.1, 0], AMF: [0.2, 0.7, 0.1, 0],
-    CM: [0.05, 0.65, 0.3, 0], LM: [0.1, 0.65, 0.25, 0], RM: [0.1, 0.65, 0.25, 0], MF: [0, 1, 0, 0],
-    CDM: [0, 0.3, 0.7, 0], LWB: [0.05, 0.2, 0.75, 0], RWB: [0.05, 0.2, 0.75, 0],
-    CB: [0, 0.1, 0.9, 0], LB: [0.05, 0.15, 0.8, 0], RB: [0.05, 0.15, 0.8, 0], DF: [0, 0, 1, 0],
+    ST: [0.8, 0.1, 0.1, 0], LW: [0.7, 0.2, 0.1, 0], RW: [0.7, 0.2, 0.1, 0], FW: [0.6, 0.3, 0.1, 0],
+    CAM: [0.3, 0.6, 0.1, 0], AMF: [0.3, 0.6, 0.1, 0],
+    CM: [0.2, 0.6, 0.2, 0], LM: [0.3, 0.5, 0.2, 0], RM: [0.3, 0.5, 0.2, 0], MF: [0.2, 0.6, 0.2, 0],
+    CDM: [0.1, 0.5, 0.4, 0], LWB: [0.2, 0.3, 0.5, 0], RWB: [0.2, 0.3, 0.5, 0],
+    CB: [0.1, 0.1, 0.8, 0], LB: [0.1, 0.3, 0.6, 0], RB: [0.1, 0.3, 0.6, 0], DF: [0.1, 0.3, 0.6, 0],
     GK: [0, 0, 0, 1]
   };
   function fcPosScore(scores, pos, adj) {
@@ -11766,12 +11767,9 @@
     });
     return q;
   }
-  // 포지션 종합 점수 표시값: 지표 그대로다. 다른 포지션 지표는
-  // 기본점 60점에서 겹치는 작은 가중치만 반영돼 따로 제한하지 않는다.
+  // 포지션 종합 점수 표시값: 세 지표를 섞은 값이다.
+  // 세부 보정은 RW·CB 같은 세부 포지션 전술 점수에만 더한다.
   function fcGroupScore(scores, detail, group) {
-    // 세부 보정은 넣지 않는다: 뛴 포지션만 보정이 붙어 안 뛴
-    // 포지션보다 낮아지는 순서 뒤집힘이 생기고, 지표에 이미
-    // 반영된 기록이 이중으로 반영된다.
     var sc = fcPosScore(scores, group, 0);
     if (sc == null) return null;
     return sc;
@@ -11898,6 +11896,7 @@
       });
     }
     var playedBy = {}, playedQBy = {}, goalBy = {}, assistBy = {}, involvedBy = {}, teamGoalsQBy = {};
+    var atkPtsBy = {}, midPtsBy = {}, defPtsBy = {};
     var defQBy = {}, concededBy = {}, cleanBy = {}, gkQBy = {}, gkPtsBy = {}, gkConcededBy = {};
     var detailRaw = {};   // id -> pos -> {q, sum}
     var POS_CAT = FC_POS_CAT;
@@ -11917,22 +11916,52 @@
       if (t && m.external) return 1;
       return 0;
     }
-    var quarterGkDetail = {};
+    // 쿼터 포인트 표: 뛴 포지션(분류)마다 다르게 준다.
+    var FC_ATK_GOAL = { FW: 5, MF: 4, DF: 3, GK: 2 };
+    var FC_ATK_ASSIST = { FW: 3, MF: 3, DF: 2, GK: 1 };
+    var FC_ATK_TEAM = { FW: 0.3, MF: 0.2, DF: 0.1, GK: 0 };
+    var FC_MID_ASSIST = { MF: 5, FW: 3, DF: 3, GK: 1 };
+    var FC_MID_GOAL = { MF: 3, FW: 2, DF: 2, GK: 1 };
+    var FC_MID_TEAM = { MF: 0.3, FW: 0.2, DF: 0.2, GK: 0 };
+    var FC_DEF_PTS = { DF: [5, 4, 3], MF: [3, 2, 1], FW: [2, 1, 0], GK: [4, 3, 2] };
+    function fcEventPts(cat, goals, assists) {
+      return {
+        atk: goals * FC_ATK_GOAL[cat] + assists * FC_ATK_ASSIST[cat],
+        mid: assists * FC_MID_ASSIST[cat] + goals * FC_MID_GOAL[cat]
+      };
+    }
     function addDetail(id, pos, side, q, qGoals, qAssists, qInvolved) {
-      if (pos === 'GK') quarterGkDetail[id] = 1;
+      var cat = POS_CAT[pos] || 'MF';
       var conceded = side === 1 ? Number(q.score2) || 0 : Number(q.score1) || 0;
+      var teamGoals = side === 1 ? Number(q.score1) || 0 : Number(q.score2) || 0;
       if (!detailRaw[id]) detailRaw[id] = {};
       if (!detailRaw[id][pos]) detailRaw[id][pos] =
-        { q: 0, g: 0, a: 0, conceded: 0, clean: 0, teamGoals: 0, involved: 0, gkPts: 0 };
+        { q: 0, g: 0, a: 0, conceded: 0, clean: 0, teamGoals: 0, involved: 0, gkPts: 0,
+          atk: 0, mid: 0, def: 0 };
       var dr = detailRaw[id][pos];
       dr.q++;
       dr.g += qGoals[id] || 0;
       dr.a += qAssists[id] || 0;
       dr.conceded += conceded;
       if (conceded === 0) dr.clean++;
-      dr.teamGoals += side === 1 ? Number(q.score1) || 0 : Number(q.score2) || 0;
+      dr.teamGoals += teamGoals;
       dr.involved += qInvolved[id] || 0;
       dr.gkPts += conceded === 0 ? 3 : conceded === 1 ? 2 : conceded === 2 ? 1 : 0;
+      var ev = fcEventPts(cat, qGoals[id] || 0, qAssists[id] || 0);
+      var atk = ev.atk + teamGoals * FC_ATK_TEAM[cat];
+      var mid = ev.mid + teamGoals * FC_MID_TEAM[cat];
+      var def = FC_DEF_PTS[cat][Math.min(conceded, 2)];
+      dr.atk += atk; dr.mid += mid; dr.def += def;
+      atkPtsBy[id] = (atkPtsBy[id] || 0) + atk;
+      midPtsBy[id] = (midPtsBy[id] || 0) + mid;
+      defPtsBy[id] = (defPtsBy[id] || 0) + def;
+    }
+    // 배치에 없는데 득점·도움한 사람은 명단 포지션 포인트만 더한다.
+    function addEventOnly(id, goals, assists) {
+      var cat = POS_CAT[rosterPosById[id]] || 'MF';
+      var ev = fcEventPts(cat, goals, assists);
+      atkPtsBy[id] = (atkPtsBy[id] || 0) + ev.atk;
+      midPtsBy[id] = (midPtsBy[id] || 0) + ev.mid;
     }
     sm.forEach(function (m) {
       var ids = [];
@@ -11945,7 +11974,6 @@
       var hasLineup = !assumeRoster &&
         quarters.some(function (q) { return q.lineup && q.lineup.length; });
       quarters.forEach(function (q) {
-        quarterGkDetail = {};
         var qGoals = {}, qAssists = {}, qInvolved = {};
         (q.goals || []).forEach(function (x) {
           var inv = {};
@@ -11959,31 +11987,25 @@
           }
           Object.keys(inv).forEach(function (id) { qInvolved[id] = (qInvolved[id] || 0) + 1; });
         });
-        // 이 쿼터에 뛴 사람: 2027년부터는 실제 배치(lineup),
+        // 이 쿼터에 뛴 사람과 포지션: 2027년부터는 실제 배치(lineup),
         // 2026년까지는 참가자 전원이 명단 포지션으로 뛴 것으로 가정한다.
+        // 배치가 없는 경기는 명단 포지션으로 본다. 골키퍼로 실제로
+        // 뛴 기록이 있으면 그 쿼터 포지션은 GK로 본다.
         var inQ = {};
+        var qPos = {};
         if (!assumeRoster && q.lineup && q.lineup.length) {
           q.lineup.forEach(function (e) {
             var id = Number(e.memberId) || 0;
-            if (!id || !POS_CAT[e.pos]) return;
-            var side = Number(e.team) === 2 ? 2 : 1;
-            if (!inQ[id]) inQ[id] = side;
-            addDetail(id, e.pos, side, q, qGoals, qAssists, qInvolved);
+            if (!id || !POS_CAT[e.pos] || qPos[id]) return;
+            qPos[id] = { pos: e.pos, side: Number(e.team) === 2 ? 2 : 1 };
           });
         } else if (!hasLineup) {
           ids.forEach(function (id) {
             var side = sideOfMatch(m, id);
             if (!side) return;
-            inQ[id] = side;
-            if (assumeRoster && rosterPosById[id]) {
-              addDetail(id, rosterPosById[id], side, q, qGoals, qAssists, qInvolved);
-            }
+            qPos[id] = { pos: rosterPosById[id] || 'MF', side: side };
           });
         }
-        // 골키퍼는 실제로 뛴 기록이 있으니 명단 가정(2026년)과
-        // 전술 배치(2027년)와 상관없이 GK 상세에 반영한다. 그래야
-        // 올해의 골키퍼 후보가 된다.
-        // 이미 GK로 센 쿼터(명단 GK·배치 GK)는 두 번 세지 않는다.
         [[q.gk1Id, q.gk1, 1, Number(q.score2) || 0],
          [q.gk2Id, q.gk2, 2, Number(q.score1) || 0]].forEach(function (pair) {
           var id = Number(pair[0]) || 0;
@@ -11996,11 +12018,18 @@
           gkPtsBy[id] = (gkPtsBy[id] || 0) +
             (pair[3] === 0 ? 3 : pair[3] === 1 ? 2 : pair[3] === 2 ? 1 : 0);
           gkConcededBy[id] = (gkConcededBy[id] || 0) + pair[3];
-          if (memberIdSet[id]) {
-            if (!inQ[id]) inQ[id] = pair[2];
-            if (!quarterGkDetail[id]) {
-              addDetail(id, 'GK', pair[2], q, qGoals, qAssists, qInvolved);
-            }
+          if (memberIdSet[id]) qPos[id] = { pos: 'GK', side: pair[2] };
+        });
+        Object.keys(qPos).forEach(function (id) {
+          inQ[id] = qPos[id].side;
+          addDetail(Number(id), qPos[id].pos, qPos[id].side, q, qGoals, qAssists, qInvolved);
+        });
+        var evIds = {};
+        Object.keys(qGoals).forEach(function (id) { evIds[id] = 1; });
+        Object.keys(qAssists).forEach(function (id) { evIds[id] = 1; });
+        Object.keys(evIds).forEach(function (id) {
+          if (!qPos[id] && memberIdSet[id]) {
+            addEventOnly(Number(id), qGoals[id] || 0, qAssists[id] || 0);
           }
         });
         Object.keys(inQ).forEach(function (id) {
@@ -12027,9 +12056,11 @@
         Object.keys(involved).forEach(function (id) { involvedBy[id] = (involvedBy[id] || 0) + 1; });
       });
     });
-    // 세부 포지션 보정값: 지표와 같은 가중치로, 같은 포지션 평균 대비.
-    // 쿼터 수가 적을수록 작게, 최대 3점까지만 반영해 종합 점수가
-    // 해당 지표와 가깝게 유지되게 한다.
+    // 세부 포지션 보정값: 모든 세부 포지션마다, 그 자리 가중치로
+    // 섞은 쿼터당 실제 포인트를 같은 자리 평균과 비교한다.
+    // RW에서 공격포인트가 많으면 RW 점수만 오르고, LW에서 적으면
+    // LW 점수만 내려간다. 쿼터 수가 적을수록 작게, 최대 3점까지만
+    // 반영한다(지표에 이미 들어간 기록이라 이중 반영을 줄인다).
     var detailById = {};
     var posMembers = {};   // pos -> [{id, d}]
     Object.keys(detailRaw).forEach(function (id) {
@@ -12039,26 +12070,18 @@
       });
     });
     Object.keys(posMembers).forEach(function (pos) {
-      var list = posMembers[pos], cat = POS_CAT[pos];
-      function rate(key) { return list.map(function (e) { return e.d[key] / e.d.q; }); }
-      var zGoal = fcRadarZ(rate('g')), zAssist = fcRadarZ(rate('a'));
-      var zSupp = fcRadarZ(rate('conceded')).map(function (v) { return -v; });
-      var zClean = fcRadarZ(rate('clean')), zKeeper = fcRadarZ(rate('gkPts'));
-      var zTeamGoal = fcRadarZ(rate('teamGoals')), zInvolved = fcRadarZ(rate('involved'));
-      var weighted = list.map(function (_, i) {
-        var attackPart = (zTeamGoal[i] + zInvolved[i]) / 2;
-        if (cat === 'FW') return 0.6 * zGoal[i] + 0.3 * zAssist[i] + 0.1 * zSupp[i];
-        if (cat === 'MF') return 0.65 * zAssist[i] + 0.1 * zGoal[i] + 0.25 * zSupp[i];
-        if (cat === 'DF') return 0.65 * zSupp[i] + 0.3 * zClean[i] + 0.05 * zTeamGoal[i];
-        return 0.85 * zKeeper[i] + 0.15 * zSupp[i];
+      var list = posMembers[pos];
+      var w = FC_POS_W[pos] || FC_POS_W[POS_CAT[pos]] || [0, 0, 0, 1];
+      var weighted = list.map(function (e) {
+        return (w[0] * e.d.atk + w[1] * e.d.mid + w[2] * e.d.def +
+          w[3] * e.d.gkPts) / e.d.q;
       });
+      var z = fcRadarZ(weighted);
       list.forEach(function (e, i) {
         var adj = 0;
         if (list.length >= 2) {
-          // 지표에 이미 반영된 기록이라 보정은 작게만 둔다. 다시
-          // 표준화하면 차이가 커져 본인 포지션 점수가 지표에서 멀어진다.
           adj = Math.max(-3, Math.min(3,
-            Math.round(3 * (weighted[i] || 0) * e.d.q / (e.d.q + 4) * 10) / 10));
+            Math.round(3 * (z[i] || 0) * e.d.q / (e.d.q + 4) * 10) / 10));
         }
         if (!detailById[e.id]) detailById[e.id] = {};
         detailById[e.id][pos] = { q: e.d.q, adj: adj };
@@ -12081,19 +12104,16 @@
       goalBy: goalBy, assistBy: assistBy,
       playedBy: playedBy, playedQBy: playedQBy };
     if (out.lack) return out;
-    var goalRaw = [], assistRaw = [], concededRaw = [], cleanRaw = [],
-      keeperRaw = [], gkConcededRaw = [], teamGoalQRaw = [], involvedQRaw = [],
-      sincereRaw = [], devotionRaw = [];
+    var atkRaw = [], midRaw = [], defRaw = [];
+    var keeperRaw = [], gkConcededRaw = [];
+    var sincereRaw = [], devotionRaw = [];
     pool.forEach(function (p) {
       var id = Number(p.memberId), pq = playedQBy[id] || 0;
-      goalRaw.push(pq ? (goalBy[id] || 0) / pq : 0);
-      assistRaw.push(pq ? (assistBy[id] || 0) / pq : 0);
-      concededRaw.push(defQBy[id] ? (concededBy[id] || 0) / defQBy[id] : null);
-      cleanRaw.push(defQBy[id] ? (cleanBy[id] || 0) / defQBy[id] : null);
+      atkRaw.push(pq ? (atkPtsBy[id] || 0) / pq : 0);
+      midRaw.push(pq ? (midPtsBy[id] || 0) / pq : 0);
+      defRaw.push(pq ? (defPtsBy[id] || 0) / pq : 0);
       keeperRaw.push(gkQBy[id] ? (gkPtsBy[id] || 0) / gkQBy[id] : 0);
       gkConcededRaw.push(gkQBy[id] ? (gkConcededBy[id] || 0) / gkQBy[id] : null);
-      teamGoalQRaw.push(pq ? (teamGoalsQBy[id] || 0) / pq : 0);
-      involvedQRaw.push(pq ? (involvedBy[id] || 0) / pq : 0);
       sincereRaw.push(fcCombined && sm.length
         ? (playedBy[id] || 0) / sm.length * 100
         : (Number(p.rate) || 0));
@@ -12104,75 +12124,21 @@
       var avg = known.length ? known.reduce(function (a, v) { return a + v; }, 0) / known.length : 0;
       return values.map(function (v) { return v == null ? avg : v; });
     }
-    // 항목마다 편차로 바꾼 뒤 가중치를 곱한다. 전부 쿼터당 기준이다.
-    var zGoal = fcRadarZ(goalRaw), zAssist = fcRadarZ(assistRaw);
-    var zSupp = fcRadarZ(fillNull(concededRaw)).map(function (v) { return -v; });
-    var zClean = fcRadarZ(fillNull(cleanRaw));
     var zKeeper = fcRadarZ(keeperRaw);
     var zGkSupp = fcRadarZ(fillNull(gkConcededRaw)).map(function (v) { return -v; });
-    var zTeamGoalQ = fcRadarZ(teamGoalQRaw), zInvolvedQ = fcRadarZ(involvedQRaw);
-    var atkZ = [], midZ = [], defZ = [], gkZ = [];
-    pool.forEach(function (_, i) {
-      var attackPart = (zTeamGoalQ[i] + zInvolvedQ[i]) / 2;
-      atkZ.push(0.6 * zGoal[i] + 0.3 * zAssist[i] + 0.1 * zSupp[i]);
-      midZ.push(0.65 * zAssist[i] + 0.1 * zGoal[i] + 0.25 * zSupp[i]);
-      defZ.push(0.65 * zSupp[i] + 0.3 * zClean[i] + 0.05 * zTeamGoalQ[i]);
-      gkZ.push(0.85 * zKeeper[i] + 0.15 * zGkSupp[i]);
+    var gkZ = pool.map(function (_, i) {
+      return 0.85 * zKeeper[i] + 0.15 * zGkSupp[i];
     });
-    var zSets = [atkZ, midZ, defZ, gkZ, sincereRaw, devotionRaw].map(fcRadarZ);
-    // 뛴 포지션 비율만큼만 다른 지표에 반영한다. 행은 뛴 포지션,
-    // 열은 ATK·MID·DEF·GK 지표다. 본인 지표는 1, 다른 지표는
-    // 겹치는 작은 가중치/10만 반영한다(FW->DEF 실점억제1=0.1,
-    // FW->MID 도움3=0.3, MF->DEF 실점억제2=0.2,
-    // DF->ATK 공격참여1=0.1, DF->MID 공격참여1=0.1).
-    // 반영 비율이 1이면 기본점 75점, 0.1이면 61.5점처럼
-    // 기본점도 60점에서 75점 사이로 섞는다. 그래서 득점·도움이
-    // 없는 DF 선수의 ATK·MID는 평균 근처가 아니라 60점 근처다.
-    var FC_EXPOSURE = {
-      FW: [1, 0.3, 0.1, 0.1], MF: [0.3, 1, 0.2, 0.2],
-      DF: [0.1, 0.1, 1, 0.2], GK: [0, 0, 0.2, 1]
-    };
-    function exposureFactors(id) {
-      var groupQ = { FW: 0, MF: 0, DF: 0, GK: 0 };
-      var dr = detailRaw[id] || {};
-      Object.keys(dr).forEach(function (pos) {
-        var cat = POS_CAT[pos];
-        if (cat) groupQ[cat] += dr[pos].q || 0;
-      });
-      var playedQ = playedQBy[id] || 0;
-      var coveredQ = groupQ.FW + groupQ.MF + groupQ.DF + groupQ.GK;
-      var shares = null;
-      if (playedQ > 0 && coveredQ / playedQ >= 0.5) {
-        shares = {};
-        Object.keys(groupQ).forEach(function (cat) {
-          shares[cat] = Math.min(1, groupQ[cat] / playedQ);
-        });
-      } else if (rosterPosById[id] && POS_CAT[rosterPosById[id]]) {
-        // 배치 자료가 없는 경기는 명단 포지션으로 본다.
-        shares = { FW: 0, MF: 0, DF: 0, GK: 0 };
-        shares[POS_CAT[rosterPosById[id]]] = 1;
-      }
-      if (!shares) return [1, 1, 1, 1];
-      var factors = [0, 0, 0, 0];
-      Object.keys(shares).forEach(function (cat) {
-        for (var j = 0; j < 4; j++) factors[j] += shares[cat] * FC_EXPOSURE[cat][j];
-      });
-      factors = factors.map(function (f) { return Math.max(0, Math.min(1, f)); });
-      // 골키퍼 실제 기록이 있으면 GK에 전체 반영한다. 기록이
-      // 없으면 다른 포지션처럼 기본점 60점 근처에 둔다.
-      factors[3] = gkQBy[id] ? 1 : Math.min(factors[3], 0.2);
-      return factors;
-    }
+    var zSets = [atkRaw, midRaw, defRaw, gkZ, sincereRaw, devotionRaw].map(fcRadarZ);
     pool.forEach(function (p, i) {
-      var factors = exposureFactors(Number(p.memberId));
-      out.byId[Number(p.memberId)] = zSets.map(function (z, j) {
+      var id = Number(p.memberId);
+      out.byId[id] = zSets.map(function (z, j) {
         var dev = 10 * (z[i] || 0);
-        if (j >= 4) return Math.max(50, Math.min(100, Math.round(75 + dev)));
-        var f = factors[j];
-        // 본인 포지션(f=1)은 75점 기준 전체 반영, 다른 포지션은
-        // 기본점 60점에서 시작한다. 2027년 실제 배치 비율이 섞이면
-        // f가 커진 만큼 기본점과 편차 반영이 함께 커진다.
-        return Math.max(50, Math.min(100, Math.round(60 + 15 * f + dev * f)));
+        if (j === 3 && !gkQBy[id]) {
+          // 골키퍼 실제 기록이 없으면 기존대로 60점 근처에 둔다.
+          return Math.max(50, Math.min(100, Math.round(63 + dev * 0.2)));
+        }
+        return Math.max(50, Math.min(100, Math.round(75 + dev)));
       });
     });
     return out;
