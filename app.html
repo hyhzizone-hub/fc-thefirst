@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.102';
+    var FC_BUILD = 'rev.103';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -5098,7 +5098,7 @@
     // 포지션별 종합 점수(FW·MF·DF·GK): 시즌 경기 기록으로 화면에서 계산.
     // 자료가 아직 없으면 받아 온 뒤 결산·순위를 다시 그린다.
     var posScoreMs = { year: '', list: null, busy: false };
-    function seasonPosAll() {
+    function seasonPosAll(yearOnly) {
       const year = String(selectedYear);
       let list = null;
       if (typeof matchesLoadedYear !== 'undefined' && matchesLoadedYear === Number(year) && matches && matches.length) list = matches;
@@ -5122,8 +5122,11 @@
       if (!statsReady() || typeof window.fcRadarAll !== 'function') return null;
       // 지표 기준: 2027년 1월 마지막 경기를 기록할 때까지는 2026년
       // 기록을 함께 반영하고, 그 뒤부터는 2026년 개인 기록만 빼고
-      // 2027년 1월 기록은 포함한다.
-      const indYears = window.fcIndicatorYears ? window.fcIndicatorYears(year) : [Number(year)];
+      // 2027년 1월 기록은 포함한다. 단 올해의 포지션별 선수 선정
+      // (yearOnly)은 당해 기록만 반영한다. 당해 경기가 없거나
+      // 자료가 부족하면 결산에 자료 부족으로 보인다.
+      const indYears = yearOnly ? [Number(year)]
+        : (window.fcIndicatorYears ? window.fcIndicatorYears(year) : [Number(year)]);
       let ind = null;
       if (indYears.length > 1) {
         ind = window.fcIndicatorData ? window.fcIndicatorData(year,
@@ -5218,7 +5221,7 @@
       const topAttend = topOf(members.map(p => ({ name: p.name, label: nameLabelOf(p), memberId: p.memberId, value: p.playedCount })));
       const topGoal = ready ? topOf(recordStats.goals.map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
       const topAssist = ready ? topOf(recordStats.assists.map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
-      const posAll = ready ? seasonPosAll() : null;
+      const posAll = ready ? seasonPosAll(true) : null;
       const posTop = g => (posAll && !posAll.lack) ? topOf(posAll[g]) : null;
       const posText = g => !ready || !posAll ? '집계 중…' : (posAll.lack ? '자료 부족' : topText(posTop(g), '점', true));
       const topFW = posTop('FW'), topMF = posTop('MF'), topDF = posTop('DF'), topGK = posTop('GK');
