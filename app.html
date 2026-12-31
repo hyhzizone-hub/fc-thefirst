@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.108';
+    var FC_BUILD = 'rev.109';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -5139,8 +5139,12 @@
       }
       if (!statsReady() || typeof window.fcRadarAll !== 'function') return null;
       // 지표 기준: 시즌 3경기까지는 작년 기록과 합산하고,
-      // 3경기부터는 그 시즌 기록만으로 갱신한다.
-      const indYears = window.fcIndicatorYears ? window.fcIndicatorYears(year) : [Number(year)];
+      // 3경기부터는 그 시즌 기록만으로 갱신한다. 단 올해의
+      // 포지션별 선수 선정(yearOnly)은 올해 기록만 반영한다.
+      // 올해 경기가 없거나 자료가 부족하면 결산에 자료 부족으로
+      // 보여 인원이 배정되지 않는다.
+      const indYears = yearOnly ? [Number(year)]
+        : (window.fcIndicatorYears ? window.fcIndicatorYears(year) : [Number(year)]);
       const seasonCount = list.filter(m => m.type !== '출석').length;
       let ind = null;
       if (indYears.length > 1 && seasonCount < 3) {
@@ -5236,7 +5240,7 @@
       const topAttend = topOf(members.map(p => ({ name: p.name, label: nameLabelOf(p), memberId: p.memberId, value: p.playedCount })));
       const topGoal = ready ? topOf(recordStats.goals.map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
       const topAssist = ready ? topOf(recordStats.assists.map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
-      const posAll = ready ? seasonPosAll() : null;
+      const posAll = ready ? seasonPosAll(true) : null;
       const posTop = g => (posAll && !posAll.lack) ? topOf(posAll[g]) : null;
       const posText = g => !ready || !posAll ? '집계 중…' : (posAll.lack ? '자료 부족' : topText(posTop(g), '점', true));
       const topFW = posTop('FW'), topMF = posTop('MF'), topDF = posTop('DF'), topGK = posTop('GK');
