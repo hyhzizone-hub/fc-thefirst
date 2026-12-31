@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.105';
+    var FC_BUILD = 'rev.106';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -12630,7 +12630,7 @@
         '<p class="text-sm font-bold text-red-200 mt-1">' + t[0] + ' ' + t[1] + '</p>' +
         '<div id="me-hero-badges" class="hidden"></div>' +
         '<div class="grid grid-cols-4 gap-2 mt-4 text-center">' +
-          hs('QUARTER', d.quarters, d.quarterRank) + hs('GOAL', d.goals, d.goalRank) + hs('AST', d.assists, d.assistRank) + hs('M.O.M', d.mom, d.momRank) +
+          hs('ATT', d.me.playedCount || 0, d.attRank) + hs('GOAL', d.goals, d.goalRank) + hs('AST', d.assists, d.assistRank) + hs('M.O.M', d.mom, d.momRank) +
         '</div>' +
       '</div>';
 
