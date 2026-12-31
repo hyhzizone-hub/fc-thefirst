@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.110';
+    var FC_BUILD = 'rev.111';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11829,19 +11829,59 @@
     if (sc == null) return null;
     return sc;
   }
+  // 세부 포지션 펼치기: 종합 칸을 누르면 아래에 세부 점수와 쿼터 수가
+  // 펼쳐지고, 다시 누르면 접힌다. 내 기록과 선수 카드가 같은 함수를 쓴다.
+  var FC_DETAIL_POS = {
+    FW: ['RW', 'LW', 'ST'],
+    MF: ['CAM', 'CM', 'CDM', 'LM', 'RM'],
+    DF: ['CB', 'LB', 'RB', 'LWB', 'RWB'],
+    GK: ['GK']
+  };
+  var fcDetailSeq = 0;
+  function fcDetailQ(detail, pos) {
+    var d = detail && detail[pos];
+    return d && d.q ? Number(d.q) || 0 : 0;
+  }
+  window.fcToggleDetailPos = function (id, btn) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var open = el.style.display !== 'none';
+    el.style.display = open ? 'none' : '';
+    if (btn) btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+  };
   function fcGroupPosHtml(scores, detail) {
     var items = [
       ['FW', '#dc2626', '#fef2f2'], ['MF', '#0284c7', '#f0f9ff'],
       ['DF', '#2563eb', '#eff6ff'], ['GK', '#ca8a04', '#fffbeb']
     ];
-    return '<div class="grid grid-cols-4 gap-2 mt-2">' + items.map(function (it) {
-      return '<div class="rounded-xl py-2 text-center" style="background:' + it[2] + '">' +
+    var seq = ++fcDetailSeq;
+    var tiles = items.map(function (it) {
+      var pid = 'fc-detail-' + seq + '-' + it[0];
+      return '<button type="button" aria-expanded="false" ' +
+        'onclick="fcToggleDetailPos(\'' + pid + '\',this)" ' +
+        'class="rounded-xl py-2 text-center w-full cursor-pointer" ' +
+        'style="background:' + it[2] + '">' +
         '<p class="text-[11px] font-bold" style="color:' + it[1] + '">' + it[0] + '</p>' +
         '<p class="text-lg font-extrabold text-gray-900 leading-tight">' +
         fcGroupScore(scores, detail, it[0]) + '</p>' +
         '<p class="text-[11px] font-semibold text-gray-500 leading-tight">' +
-        fcGroupQ(detail, it[0]) + '쿼터</p></div>';
-    }).join('') + '</div>';
+        fcGroupQ(detail, it[0]) + 'Q</p></button>';
+    }).join('');
+    var panels = items.map(function (it) {
+      var pid = 'fc-detail-' + seq + '-' + it[0];
+      var rows = (FC_DETAIL_POS[it[0]] || []).map(function (pos) {
+        return '<div class="flex items-center justify-between py-1">' +
+          '<span class="text-xs font-bold" style="color:' + it[1] + '">' + pos + '</span>' +
+          '<span class="text-sm font-extrabold text-gray-900">' +
+          fcPosScore(scores, pos, fcDetailAdj(detail, pos)) + '</span>' +
+          '<span class="text-[11px] font-semibold text-gray-500">' +
+          fcDetailQ(detail, pos) + 'Q</span></div>';
+      }).join('');
+      return '<div id="' + pid + '" style="display:none" class="mt-2">' +
+        '<div style="background:' + it[2] + '" class="rounded-xl px-3 py-1">' +
+        rows + '</div></div>';
+    }).join('');
+    return '<div class="grid grid-cols-4 gap-2 mt-2">' + tiles + '</div>' + panels;
   }
   // 시즌 경기 목록으로 기준 충족 회원 전원의 여섯 지표를 한 번에 계산
   // 쿼터 단위: 2026년까지는 명단에서 정한 포지션으로 모든 쿼터를
