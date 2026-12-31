@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.97';
+    var FC_BUILD = 'rev.98';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11679,12 +11679,14 @@
      GK 골키퍼포인트8·실점억제2. 공격참여는 뛴 쿼터 팀 득점과
      본인 득점·도움 참여를 함께 본다.
      지표는 실제 뛴 포지션 기준으로만 높게 나온다. 본인 포지션
-     지표는 전체 가중치로 계산하고, 다른 포지션 지표는 겹치는
-     작은 가중치만큼만 평균에서 벗어난다. 예를 들어 FW로 전
-     쿼터를 뛰면 ATK는 전체, DEF는 실점억제1만큼(편차의 1/10),
-     MID는 도움3만큼(3/10)만 반영된다. DF는 ATK에 공격참여1,
-     MF는 DEF에 실점억제2만큼만 반영된다. 2026년은 명단 포지션
-     가정, 2027년부터는 실제 전술 배치 쿼터 비율로 섞는다.
+     지표는 평균 75점에서 전체 가중치로 계산하고, 다른 포지션
+     지표는 기본점 60점에서 시작해 겹치는 작은 가중치만큼만
+     더한다. 예를 들어 FW로 전 쿼터를 뛰면 ATK는 전체,
+     DEF는 60점 근처에서 실점억제1만큼(편차의 1/10),
+     MID는 60점대에서 도움3만큼(3/10)만 반영된다. DF는 ATK에
+     공격참여1, MF는 DEF에 실점억제2만큼만 반영된다. 2026년은
+     명단 포지션 가정, 2027년부터는 실제 전술 배치 쿼터 비율로
+     섞는다. 많이 뛴 포지션일수록 기본점이 75점에 가까워진다.
      골키퍼 실제 기록이 있으면 GK는 전체 반영한다.
      통계 점수 원본은 쓰지 않고 이미 불러온 기록으로만 계산한다. */
   function fcRadarZ(values) {
@@ -11744,7 +11746,7 @@
     return q;
   }
   // 포지션 종합 점수 표시값: 지표 그대로다. 다른 포지션 지표는
-  // rev.96부터 겹치는 작은 가중치만 반영돼 따로 제한하지 않는다.
+  // 기본점 60점에서 겹치는 작은 가중치만 반영돼 따로 제한하지 않는다.
   function fcGroupScore(scores, detail, group) {
     // 세부 보정은 넣지 않는다: 뛴 포지션만 보정이 붙어 안 뛴
     // 포지션보다 낮아지는 순서 뒤집힘이 생기고, 지표에 이미
@@ -12002,6 +12004,9 @@
     // 겹치는 작은 가중치/10만 반영한다(FW->DEF 실점억제1=0.1,
     // FW->MID 도움3=0.3, MF->DEF 실점억제2=0.2,
     // DF->ATK 공격참여1=0.1, DF->MID 공격참여1=0.1).
+    // 반영 비율이 1이면 기본점 75점, 0.1이면 61.5점처럼
+    // 기본점도 60점에서 75점 사이로 섞는다. 그래서 득점·도움이
+    // 없는 DF 선수의 ATK·MID는 평균 근처가 아니라 60점 근처다.
     var FC_EXPOSURE = {
       FW: [1, 0.3, 0.1, 0.1], MF: [0.3, 1, 0.2, 0.2],
       DF: [0.1, 0.1, 1, 0.2], GK: [0, 0, 0.2, 1]
@@ -12032,17 +12037,21 @@
         for (var j = 0; j < 4; j++) factors[j] += shares[cat] * FC_EXPOSURE[cat][j];
       });
       factors = factors.map(function (f) { return Math.max(0, Math.min(1, f)); });
-      // 골키퍼 실제 기록은 GK에 전체 반영하고, 기록이 없으면
-      // 골키퍼 포인트 0인 낮은 점수를 평균 쪽으로 올리지 않는다.
-      factors[3] = 1;
+      // 골키퍼 실제 기록이 있으면 GK에 전체 반영한다. 기록이
+      // 없으면 다른 포지션처럼 기본점 60점 근처에 둔다.
+      factors[3] = gkQBy[id] ? 1 : Math.min(factors[3], 0.2);
       return factors;
     }
     pool.forEach(function (p, i) {
       var factors = exposureFactors(Number(p.memberId));
       out.byId[Number(p.memberId)] = zSets.map(function (z, j) {
         var dev = 10 * (z[i] || 0);
-        if (j < 4) dev *= factors[j];
-        return Math.max(50, Math.min(100, Math.round(75 + dev)));
+        if (j >= 4) return Math.max(50, Math.min(100, Math.round(75 + dev)));
+        var f = factors[j];
+        // 본인 포지션(f=1)은 75점 기준 전체 반영, 다른 포지션은
+        // 기본점 60점에서 시작한다. 2027년 실제 배치 비율이 섞이면
+        // f가 커진 만큼 기본점과 편차 반영이 함께 커진다.
+        return Math.max(50, Math.min(100, Math.round(60 + 15 * f + dev * f)));
       });
     });
     return out;
