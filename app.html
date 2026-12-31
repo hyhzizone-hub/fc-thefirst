@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.95';
+    var FC_BUILD = 'rev.96';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11678,6 +11678,14 @@
      MID 도움5·득점3·실점억제2, DEF 실점억제6·무실점3·공격참여1,
      GK 골키퍼포인트8·실점억제2. 공격참여는 뛴 쿼터 팀 득점과
      본인 득점·도움 참여를 함께 본다.
+     지표는 실제 뛴 포지션 기준으로만 높게 나온다. 본인 포지션
+     지표는 전체 가중치로 계산하고, 다른 포지션 지표는 겹치는
+     작은 가중치만큼만 평균에서 벗어난다. 예를 들어 FW로 전
+     쿼터를 뛰면 ATK는 전체, DEF는 실점억제1만큼(편차의 1/10),
+     MID는 도움3만큼(3/10)만 반영된다. DF는 ATK에 공격참여1,
+     MF는 DEF에 실점억제2만큼만 반영된다. 2026년은 명단 포지션
+     가정, 2027년부터는 실제 전술 배치 쿼터 비율로 섞는다.
+     골키퍼 실제 기록이 있으면 GK는 전체 반영한다.
      통계 점수 원본은 쓰지 않고 이미 불러온 기록으로만 계산한다. */
   function fcRadarZ(values) {
     var n = values.length;
@@ -11990,9 +11998,52 @@
       gkZ.push(0.85 * zKeeper[i] + 0.15 * zGkSupp[i]);
     });
     var zSets = [atkZ, midZ, defZ, gkZ, sincereRaw, devotionRaw].map(fcRadarZ);
+    // 뛴 포지션 비율만큼만 다른 지표에 반영한다. 행은 뛴 포지션,
+    // 열은 ATK·MID·DEF·GK 지표다. 본인 지표는 1, 다른 지표는
+    // 겹치는 작은 가중치/10만 반영한다(FW->DEF 실점억제1=0.1,
+    // FW->MID 도움3=0.3, MF->DEF 실점억제2=0.2,
+    // DF->ATK 공격참여1=0.1, DF->MID 공격참여1=0.1).
+    var FC_EXPOSURE = {
+      FW: [1, 0.3, 0.1, 0.1], MF: [0.3, 1, 0.2, 0.2],
+      DF: [0.1, 0.1, 1, 0.2], GK: [0, 0, 0.2, 1]
+    };
+    function exposureFactors(id) {
+      var groupQ = { FW: 0, MF: 0, DF: 0, GK: 0 };
+      var dr = detailRaw[id] || {};
+      Object.keys(dr).forEach(function (pos) {
+        var cat = POS_CAT[pos];
+        if (cat) groupQ[cat] += dr[pos].q || 0;
+      });
+      var playedQ = playedQBy[id] || 0;
+      var coveredQ = groupQ.FW + groupQ.MF + groupQ.DF + groupQ.GK;
+      var shares = null;
+      if (playedQ > 0 && coveredQ / playedQ >= 0.5) {
+        shares = {};
+        Object.keys(groupQ).forEach(function (cat) {
+          shares[cat] = Math.min(1, groupQ[cat] / playedQ);
+        });
+      } else if (rosterPosById[id] && POS_CAT[rosterPosById[id]]) {
+        // 배치 자료가 없는 경기는 명단 포지션으로 본다.
+        shares = { FW: 0, MF: 0, DF: 0, GK: 0 };
+        shares[POS_CAT[rosterPosById[id]]] = 1;
+      }
+      if (!shares) return [1, 1, 1, 1];
+      var factors = [0, 0, 0, 0];
+      Object.keys(shares).forEach(function (cat) {
+        for (var j = 0; j < 4; j++) factors[j] += shares[cat] * FC_EXPOSURE[cat][j];
+      });
+      factors = factors.map(function (f) { return Math.max(0, Math.min(1, f)); });
+      // 골키퍼 실제 기록은 GK에 전체 반영하고, 기록이 없으면
+      // 골키퍼 포인트 0인 낮은 점수를 평균 쪽으로 올리지 않는다.
+      factors[3] = 1;
+      return factors;
+    }
     pool.forEach(function (p, i) {
-      out.byId[Number(p.memberId)] = zSets.map(function (z) {
-        return Math.max(50, Math.min(100, Math.round(75 + 10 * (z[i] || 0))));
+      var factors = exposureFactors(Number(p.memberId));
+      out.byId[Number(p.memberId)] = zSets.map(function (z, j) {
+        var dev = 10 * (z[i] || 0);
+        if (j < 4) dev *= factors[j];
+        return Math.max(50, Math.min(100, Math.round(75 + dev)));
       });
     });
     return out;
