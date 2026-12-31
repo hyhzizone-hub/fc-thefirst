@@ -1577,7 +1577,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.64';
+    var FC_BUILD = 'rev.65';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -8550,7 +8550,7 @@
         '실시간 입금 설정' + (feeLiveOpen ? ' 접기' : '') + '</button>';
       if (!feeLiveOpen) return html;
       html += '<div class="space-y-2 p-3 bg-gray-50 border rounded-xl">' +
-        '<p class="text-[11px] text-gray-500">모임통장 알림을 받는 휴대전화의 MacroDroid에서 카카오뱅크 입금 알림이 오면 아래 주소로 보내게 설정해요. 열쇠는 다른 사람에게 알려 주지 마세요.</p>' +
+        '<p class="text-[11px] text-gray-500">모임통장 알림을 받는 휴대전화의 MacroDroid에서 카카오뱅크 입금 알림이 오면 아래 주소로 보내게 설정해요. 발동 조건 글에는 \'입금\'과 모임통장 이름 \'FC 더퍼스트 3기\'를 모두 넣어 주세요. 다른 모임·다른 통장 알림은 서버에서도 무시해요. 열쇠는 다른 사람에게 알려 주지 마세요.</p>' +
         '<label class="block text-[11px] font-semibold text-gray-600">보낼 주소</label>' +
         '<div class="flex gap-2"><input id="fee-live-url" readonly value="' + FEE_LIVE_URL + '" class="flex-1 min-w-0 px-2 py-2 border rounded-lg text-xs bg-white">' +
         '<button type="button" onclick="feeCopyText(\'fee-live-url\')" class="shrink-0 px-3 py-2 rounded-lg text-sm font-bold border border-gray-300 text-gray-700">복사</button></div>' +
