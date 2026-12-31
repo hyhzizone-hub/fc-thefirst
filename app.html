@@ -1563,7 +1563,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.84';
+    var FC_BUILD = 'rev.85';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11673,6 +11673,14 @@
     });
     return q;
   }
+  // 포지션 종합 점수 표시값: 안 뛴 포지션도 지표 가중치로 계산해
+  // 숫자로 보이되, 실제로 뛴 회원보다 높지 않게 평균 아래 70점으로 제한한다.
+  function fcGroupScore(scores, detail, group) {
+    var sc = fcPosScore(scores, group, fcGroupAdj(detail, group));
+    if (sc == null) return null;
+    if (fcGroupQ(detail, group) <= 0) sc = Math.min(sc, 70);
+    return sc;
+  }
   function fcGroupPosHtml(scores, detail) {
     var items = [
       ['FW', '#dc2626', '#fef2f2'], ['MF', '#0284c7', '#f0f9ff'],
@@ -11682,8 +11690,7 @@
       return '<div class="rounded-xl py-2 text-center" style="background:' + it[2] + '">' +
         '<p class="text-[11px] font-bold" style="color:' + it[1] + '">' + it[0] + '</p>' +
         '<p class="text-lg font-extrabold text-gray-900">' +
-        (fcGroupQ(detail, it[0]) > 0
-          ? fcPosScore(scores, it[0], fcGroupAdj(detail, it[0])) : '-') + '</p></div>';
+        fcGroupScore(scores, detail, it[0]) + '</p></div>';
     }).join('') + '</div>';
   }
   // 시즌 경기 목록으로 기준 충족 회원 전원의 여섯 지표를 한 번에 계산
@@ -11958,7 +11965,7 @@
       if (!scores) return null;
       var detail = fcPosCache.detailById && fcPosCache.detailById[id];
       var sc = fcPosScore(scores, pos, fcDetailAdj(detail, pos));
-      if (sc != null && fcGroupQ(detail, FC_POS_CAT[pos]) <= 0) sc = Math.min(sc, 75);
+      if (sc != null && fcGroupQ(detail, FC_POS_CAT[pos]) <= 0) sc = Math.min(sc, 70);
       return sc;
     } catch (e) { return null; }
   };
@@ -11966,6 +11973,7 @@
   window.fcGroupAdj = fcGroupAdj;
   window.fcGroupQ = fcGroupQ;
   window.fcGroupPosHtml = fcGroupPosHtml;
+  window.fcGroupScore = fcGroupScore;
   window.fcRadarAll = fcRadarAll;
   window.fcRadarHtml = fcRadarHtml;
 
@@ -13279,7 +13287,7 @@
         var el = child.querySelector('[data-pos-score]');
         if (!el) return;
         var sc = window.fcSlotPosScore ? window.fcSlotPosScore(id, pos) : null;
-        if (sc == null) { el.classList.add('hidden'); el.textContent = ''; }
+      if (sc == null) { el.classList.add('hidden'); el.textContent = ''; }
         else { el.textContent = sc; el.classList.remove('hidden'); }
       }
       function relabel() {
@@ -20081,8 +20089,10 @@
                   var detail = cache.detailById[id] || null;
                   var indAvg = (sc[0] + sc[1] + sc[2] + sc[3]) / 4;
                   var grpAvg = ['FW', 'MF', 'DF', 'GK'].reduce(function (a, g) {
-                    var adj = (typeof window.fcGroupAdj === 'function') ? window.fcGroupAdj(detail, g) : 0;
-                    return a + (window.fcPosScore(sc, g, adj) || 75);
+                    var v = (typeof window.fcGroupScore === 'function')
+                      ? window.fcGroupScore(sc, detail, g)
+                      : window.fcPosScore(sc, g, 0);
+                    return a + (v || 75);
                   }, 0) / 4;
                   scoreById[id] = (indAvg + grpAvg) / 2;
                 });
