@@ -521,7 +521,7 @@
           </div>
         </div>
 
-        <!-- 전술 보드 1~4 -->
+        <!-- 전술 1~4쿼터 -->
         <div id="formation-boards" class="grid grid-cols-4 gap-1"></div>
 
         <!-- 저장 상태 / [되돌리기] [저장] -->
@@ -1561,7 +1561,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.70';
+    var FC_BUILD = 'rev.71';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -5912,8 +5912,8 @@
     function newFormation() {
       return { preset: '4-3-3', slots: {}, slotIds: {}, ver: 0, week: '', updatedBy: '', updatedById: 0, updatedAt: '' };
     }
-    // 팀마다 전술 보드 4개: 1번은 이번 주 실전(월요일 초기화), 2~4번은 저장해 두는 작전판
-    // 상태 키: '1'(1번 보드), '1#2'(2번 보드) ...
+    // 팀마다 1~4쿼터 포메이션: 네 쿼터 모두 이번 주 배치로 저장하고 월요일 초기화 때 전부 비운다
+    // 상태 키: '1'(1쿼터), '1#2'(2쿼터) ...
     var FORM_BOARDS = 4;
     var formBoard = {};
     try { formBoard = JSON.parse(localStorage.getItem('fc_form_board') || '{}') || {}; } catch (e) { formBoard = {}; }
@@ -6075,7 +6075,7 @@
       try {
         if (!fData(K).week && !isFormationDirty(K)) {
           const c = JSON.parse(localStorage.getItem(formCacheKey(K)) || 'null');
-          if (c && (keyBoard(K) > 1 || c.week === thisMondayKST())) applyFormationFromServer(K, c);
+          if (c && c.week === thisMondayKST()) applyFormationFromServer(K, c);
         }
       } catch (e) {}
       pullFormation(K, false);
@@ -6096,7 +6096,7 @@
         const sub = dirty ? '수정 중' : (d && d.updatedBy ? (d.preset || '') : (d && d.week ? '비어 있음' : ''));
         h += '<button type="button" onclick="selectFormBoard(' + b + ')" class="relative py-1.5 rounded-lg text-center border transition ' +
           (on ? 'bg-blue-900 text-white border-blue-900 shadow' : 'bg-gray-50 text-gray-600 border-gray-200') + '">' +
-          '<p class="text-xs font-extrabold">' + (b === 1 ? '<i class="fa-solid fa-calendar-week mr-0.5"></i>' : '') + b + '번' + (b === 1 ? ' 실전' : '') + '</p>' +
+          '<p class="text-xs font-extrabold">' + b + '쿼터</p>' +
           '<p class="text-[10px] leading-tight ' + (on ? 'text-blue-100' : (dirty ? 'text-amber-600 font-bold' : 'text-gray-400')) + '">' + esc(sub || ' ') + '</p>' +
           (dirty ? '<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-400"></span>' : '') +
           '</button>';
@@ -6112,7 +6112,7 @@
       renderPitchSlots();
       startFormationPolling();
     }
-    // 다른 보드의 프리셋/저장자 표시용으로 한 번씩 불러옴
+    // 다른 쿼터의 프리셋/저장자 표시용으로 한 번씩 불러옴
     function prefetchFormBoards(t) {
       if (!currentUser) return;
       for (let b = 1; b <= 4; b++) {
@@ -6260,7 +6260,7 @@
             formationLatest[team] = res.data;
             updateFormationButtons();
             askConfirm('다른 팀원이 먼저 저장했어요. 내 배치로 덮어쓸까요? (취소하면 내 수정본은 그대로 남아요)', function() {
-              if (fk(currentFormationTeam) !== team) { showToast('보드를 바꿔서 저장을 멈췄어요. 다시 [저장]을 눌러 주세요.'); return; }
+              if (fk(currentFormationTeam) !== team) { showToast('쿼터를 바꿔서 저장을 멈췄어요. 다시 [저장]을 눌러 주세요.'); return; }
               saveFormationNow(res.data.ver);
             });
             return;
@@ -10187,7 +10187,7 @@
               (c.mine ? 'bg-white/20 text-rose-50' : 'bg-gray-100 text-gray-500') + '"><i class="fa-solid fa-reply mr-1"></i>' +
               (p ? '<b>' + esc(p.name) + '</b> ' + esc(shortText(p.text, 40) || (p.image || p.imageGone ? '사진' : '')) : '삭제된 의견') + '</button>' : '';
           var board = c.board ? '<button type="button" onclick="fmCmBoard(' + c.board + ')" class="inline-flex items-center gap-1 text-[11px] font-bold rounded-md px-2 py-0.5 mb-1 ' +
-              (c.mine ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-700') + '"><i class="fa-solid fa-chess-board"></i>' + c.board + '번 보드 보기</button><br>' : '';
+              (c.mine ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-700') + '"><i class="fa-solid fa-chess-board"></i>' + c.board + '쿼터 보기</button><br>' : '';
           var photo = c.image
             ? '<img src="' + esc(c.image) + '" alt="사진" loading="lazy" onclick="fmCmPhotoOpen(this.src)" class="block max-w-full w-56 rounded-xl mb-1 cursor-pointer" style="max-height:280px;object-fit:cover">'
             : (c.imageGone ? '<span class="block text-[11px] rounded-md px-2 py-1 mb-1 ' + (c.mine ? 'bg-white/20 text-rose-50' : 'bg-gray-100 text-gray-400') + '"><i class="fa-regular fa-image mr-1"></i>사진은 월요일에 지워졌어요</span>' : '');
@@ -10245,17 +10245,17 @@
         b.className = 'rounded-lg font-bold ' + (attach ? 'bg-blue-600 text-white' : (pickOpen ? 'bg-blue-50 text-blue-600' : 'bg-gray-100 text-gray-500'));
         b.style.cssText = 'width:38px;height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;padding:0;position:relative';
         b.innerHTML = '<i class="fa-solid fa-chess-board" style="font-size:16px;line-height:1"></i>' + (attach ? '<span style="position:absolute;top:-5px;right:-5px;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:#fff;color:#2563eb;font-size:10px;font-weight:800;line-height:15px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.25)">' + attach + '</span>' : '');
-        b.title = '의견에 붙일 보드 고르기';
-        // 보드 고르기 줄: [안 붙임] [1번] [2번] [3번] [4번]
+        b.title = '의견에 붙일 쿼터 고르기';
+        // 쿼터 고르기 줄: [안 붙임] [1쿼터] [2쿼터] [3쿼터] [4쿼터]
         var pk = $('cm-bpick');
         if (!pk) return;
         pk.classList.toggle('hidden', !pickOpen);
         if (!pickOpen) return;
-        var h = '<span class="text-[11px] font-bold text-gray-500 mr-0.5">보드</span>';
+        var h = '<span class="text-[11px] font-bold text-gray-500 mr-0.5">쿼터</span>';
         for (var n = 0; n <= 4; n++) {
           var on = attach === n;
           h += '<button type="button" onclick="fmCmPickBoard(' + n + ')" class="px-2.5 py-1 rounded-full text-xs font-bold ' +
-            (on ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600') + '">' + (n ? n + '번' : '안 붙임') + '</button>';
+            (on ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600') + '">' + (n ? n + '쿼터' : '안 붙임') + '</button>';
         }
         pk.innerHTML = h;
       }
@@ -10438,7 +10438,7 @@
         if (!ready()) return;
         ensurePop();
         var t = team();
-        $('cm-bp-title').textContent = teamLabel(t) + ' · ' + b + '번 보드';
+        $('cm-bp-title').textContent = teamLabel(t) + ' · ' + b + '쿼터';
         $('cm-bp-body').innerHTML = '<p class="text-xs text-gray-400 text-center py-10"><i class="fa-solid fa-spinner fa-spin mr-1"></i>불러오는 중...</p>';
         $('cm-bp-go').onclick = function () {
           window.fmCmBoardClose();
@@ -10451,16 +10451,16 @@
         google.script.run
           .withSuccessHandler(function (f) {
             if (!f) return;
-            $('cm-bp-title').textContent = teamLabel(t) + ' · ' + b + '번 보드 (' + (f.preset || '4-3-3') + ')';
+            $('cm-bp-title').textContent = teamLabel(t) + ' · ' + b + '쿼터 (' + (f.preset || '4-3-3') + ')';
             var empty = !Object.keys(f.slots || {}).some(function (k) { return k.indexOf('_') !== 0 && f.slots[k]; });
-            $('cm-bp-body').innerHTML = (empty ? '<p class="text-xs text-amber-600 text-center mb-2">이 보드에 저장된 배치가 없어요.</p>' : '') +
+            $('cm-bp-body').innerHTML = (empty ? '<p class="text-xs text-amber-600 text-center mb-2">이 쿼터에 저장된 배치가 없어요.</p>' : '') +
               miniPitch(f) +
               '<p class="text-[11px] text-gray-400 text-center mt-2">' + (f.updatedBy ? '지금 저장된 배치 · ' + esc(f.updatedBy) + ' · ' + esc(String(f.updatedAt || '').slice(5)) : '보기 전용이에요') + '</p>';
             setTimeout(placeMini, 0);
           })
           .withFailureHandler(function (err) {
             if (handleAuthError(err)) return;
-            $('cm-bp-body').innerHTML = '<p class="text-xs text-rose-500 text-center py-10">보드를 불러오지 못했어요.</p>';
+            $('cm-bp-body').innerHTML = '<p class="text-xs text-rose-500 text-center py-10">쿼터를 불러오지 못했어요.</p>';
           })
           .getFormation(currentUser.token, t, b);
       };
