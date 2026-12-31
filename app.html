@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.120';
+    var FC_BUILD = 'rev.121';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -20084,7 +20084,7 @@
         '#fc-match-card .fc-mc-comp-save{min-width:60px;white-space:nowrap;}',
         '#fc-match-card .fc-mc-comp button:disabled{opacity:.4;cursor:default;}',
         '#fc-match-card .fc-mc-label{flex:none;white-space:nowrap;font-size:16px;font-weight:900;color:#b94a54;margin:0;}',
-        '@media (max-width:400px){#fc-match-card .fc-mc-random-reset,#fc-match-card .fc-mc-random-go{padding:5px 8px;font-size:11px;}#fc-match-card .fc-mc-att-head-btns{gap:4px;}#fc-match-card .fc-mc-vote-status-head{gap:6px;}#fc-match-card .fc-mc-vote-top{gap:6px;}#fc-match-card .fc-mc-label,#fc-match-card .fc-mc-vote-status-title{font-size:15px;}#fc-match-card .fc-mc-comp{gap:4px;}#fc-match-card .fc-mc-comp-label{font-size:12px;}#fc-match-card .fc-mc-comp-step{width:34px;height:34px;}#fc-match-card .fc-mc-comp-num{min-width:27px;}#fc-match-card .fc-mc-comp-save{min-height:34px;min-width:52px;padding:6px 8px;}}',
+        '@media (max-width:400px){#fc-match-card .fc-mc-random-reset{padding:5px 8px;font-size:11px;}#fc-match-card .fc-mc-att-head-btns{gap:4px;}#fc-match-card .fc-mc-vote-status-head{gap:6px;}#fc-match-card .fc-mc-vote-top{gap:6px;}#fc-match-card .fc-mc-label,#fc-match-card .fc-mc-vote-status-title{font-size:15px;}#fc-match-card .fc-mc-comp{gap:4px;}#fc-match-card .fc-mc-comp-label{font-size:12px;}#fc-match-card .fc-mc-comp-step{width:34px;height:34px;}#fc-match-card .fc-mc-comp-num{min-width:27px;}#fc-match-card .fc-mc-comp-save{min-height:34px;min-width:52px;padding:6px 8px;}}',
         '@media (max-width:340px){#fc-match-card .fc-mc-label,#fc-match-card .fc-mc-vote-status-title{font-size:14px;}#fc-match-card .fc-mc-comp-label{font-size:11px;}#fc-match-card .fc-mc-comp-step{width:32px;height:32px;}#fc-match-card .fc-mc-comp-num{min-width:24px;font-size:14px;}#fc-match-card .fc-mc-comp-save{min-width:46px;font-size:11px;}}',
         '#fc-match-card .fc-mc-edit{display:inline-flex;align-items:center;justify-content:center;line-height:1.2;flex:none;white-space:nowrap;min-height:40px;padding:6px 10px;border:1px solid #e8c9cd;border-radius:999px;background:#fff;color:#b94a54;font:inherit;font-size:12px;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent;}',
         '#fc-match-card .fc-mc-status{display:inline-flex;align-items:center;justify-content:center;line-height:1.2;min-height:40px;padding:7px 16px;border:1px solid #e4e4e7;border-radius:999px;background:#f4f4f5;color:#3f3f46;font-size:13px;font-weight:800;}',
@@ -20144,14 +20144,12 @@
         '#fc-match-card .fc-mc-att-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-content:flex-start;}',
         '#fc-match-card .fc-mc-chip{display:inline-flex;align-items:center;gap:4px;min-height:32px;background:#f4f4f5;border:1px solid #e4e4e7;border-radius:999px;padding:6px 10px;font-size:12px;color:#3f3f46;}',
         '#fc-match-card .fc-mc-chip.fc-mc-chip-hidden{display:none!important;}',
-        '#fc-match-card .fc-mc-random-badge,#fc-match-card .fc-mc-fixed-badge{display:inline-block;padding:1px 7px;border-radius:999px;background:#ede9fe;color:#6d28d9;font-size:11px;font-weight:900;vertical-align:2px;}',
+        '#fc-match-card .fc-mc-random-badge,#fc-match-card .fc-mc-fixed-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border:0;border-radius:999px;background:#ede9fe;color:#6d28d9;font:inherit;font-size:11px;font-weight:900;vertical-align:2px;cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap;}',
         '#fc-match-card .fc-mc-fixed-badge{background:#e2e8f0;color:#334155;}',
         'html.dark #fc-match-card .fc-mc-fixed-badge{background:#334155;color:#e2e8f0;}',
         '#fc-match-card .fc-mc-random-reset{flex:none;border:1px solid #ddd6fe;background:#f5f3ff;color:#6d28d9;border-radius:999px;padding:5px 10px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap;}',
         '#fc-match-card .fc-mc-att-head-btns{flex:none;display:inline-flex;align-items:center;gap:6px;margin-left:auto;}',
-        '#fc-match-card .fc-mc-random-go{flex:none;display:inline-flex;align-items:center;gap:4px;border:1px solid #7c3aed;background:#7c3aed;color:#fff;border-radius:999px;padding:5px 10px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap;}',
         'html.dark #fc-match-card .fc-mc-random-reset{border-color:#4c1d95;background:#2e1065;color:#c4b5fd;}',
-        'html.dark #fc-match-card .fc-mc-random-go{border-color:#8b5cf6;background:#6d28d9;color:#fff;}',
         '#fc-match-card .fc-mc-random-add{margin-top:8px;display:grid;gap:6px;}',
         '#fc-match-card .fc-mc-random-add-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:800;color:#6d28d9;}',
         '#fc-match-card .fc-mc-random-add-btn{border:1px solid #ddd6fe;background:#f5f3ff;color:#6d28d9;border-radius:999px;padding:5px 10px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;margin-left:4px;-webkit-tap-highlight-color:transparent;}',
@@ -21060,16 +21058,12 @@
           (attHtml ? '<div class="fc-mc-vote-status"><div class="fc-mc-vote-status-head">' +
             '<p class="fc-mc-vote-status-title">참석 현황' +
             ((typeof fcRandomActive === 'function' && fcRandomActive())
-              ? ' <span class="fc-mc-random-badge">랜덤팀</span>'
-              : ' <span class="fc-mc-fixed-badge">고정팀</span>') + '</p>' +
-            '<span class="fc-mc-att-head-btns">' +
+              ? ' <button type="button" class="fc-mc-random-badge" data-mc-random-go><i class="fa-solid fa-shuffle" aria-hidden="true"></i>랜덤팀</button>'
+              : ' <button type="button" class="fc-mc-fixed-badge" data-mc-random-go><i class="fa-solid fa-shuffle" aria-hidden="true"></i>고정팀</button>') + '</p>' +
             ((typeof fcRandomActive === 'function' && fcRandomActive() &&
               typeof isAdminUser === 'function' && isAdminUser())
-              ? '<button type="button" class="fc-mc-random-reset" data-mc-random-reset>고정팀으로</button>'
+              ? '<span class="fc-mc-att-head-btns"><button type="button" class="fc-mc-random-reset" data-mc-random-reset>고정팀으로</button></span>'
               : '') +
-            '<button type="button" class="fc-mc-random-go" data-mc-random-go>' +
-              '<i class="fa-solid fa-shuffle" aria-hidden="true"></i>랜덤팀</button>' +
-            '</span>' +
             '</div>' + attHtml + '</div>' : '') +
           '</div>' +
           '<div class="fc-mc-grid">' +
