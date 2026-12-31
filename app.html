@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.90';
+    var FC_BUILD = 'rev.91';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -23634,6 +23634,55 @@
         if (origOnload) origOnload.apply(this, arguments);
       };
       try { window.onload(); } catch (e) {}
+    })();
+</script>
+<script>
+    // ===== 최상단 내 기록 버튼 + 버튼별 연한 색 (rev.91) =====
+    (function () {
+      var st = document.createElement('style');
+      st.id = 'fc-top-btn-style';
+      st.textContent = [
+        'html body header #me-head-btn{width:40px!important;height:40px!important;min-width:40px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;border:1px solid #fecdd3!important;border-radius:10px!important;background:#ffe4e6!important;color:#9f1239!important;font-size:15px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}',
+        'html body header #me-head-btn:active{background:#fecdd3!important;}',
+        'html body header #me-head-btn.hidden{display:none!important;}',
+        'html body header #me-head-btn>i{color:#9f1239!important;}',
+        'html body header #chat-btn{border:1px solid #bae6fd!important;border-radius:10px!important;background:#e0f2fe!important;color:#075985!important;}',
+        'html body header #chat-btn:active{background:#bae6fd!important;}',
+        'html body header #chat-btn>i.fa-comment-dots{color:#075985!important;}',
+        'html body header #fc-account-btn{border:1px solid #fde68a!important;background:#fef3c7!important;color:#92400e!important;max-width:100px;}',
+        'html body header #fc-account-btn:active,html body header #fc-account-btn[aria-expanded="true"]{background:#fde68a!important;border-color:#fcd34d!important;color:#78350f!important;}',
+        'html body header #fc-account-btn i{color:#92400e!important;}',
+        'html body header #fc-account-btn[aria-expanded="true"] i{color:#78350f!important;}',
+        'html body header #tab-admin:not(.active){border:1px solid #bbf7d0!important;border-radius:10px!important;background:#dcfce7!important;color:#166534!important;}',
+        'html body header #tab-admin:not(.active) i{color:#166534!important;}',
+        'html body header #auth-btn{border:1px solid #ddd6fe!important;background:#ede9fe!important;color:#5b21b6!important;}',
+        'html body header #auth-btn:hover{background:#ddd6fe!important;}'
+      ].join('\n');
+      document.head.appendChild(st);
+
+      function ensure() {
+        var chat = document.getElementById('chat-btn');
+        var b = document.getElementById('me-head-btn');
+        if (!b) {
+          if (!chat || !chat.parentNode) return;
+          b = document.createElement('button');
+          b.id = 'me-head-btn';
+          b.type = 'button';
+          b.title = '내 기록';
+          b.setAttribute('aria-label', '내 기록');
+          b.innerHTML = '<i class="fa-solid fa-chart-line"></i>';
+          b.onclick = function () {
+            if (typeof window.openMePage === 'function') window.openMePage();
+          };
+          chat.parentNode.insertBefore(b, chat);
+        } else if (chat && chat.parentNode && b.nextSibling !== chat) {
+          chat.parentNode.insertBefore(b, chat);
+        }
+        var logged = (typeof currentUser !== 'undefined' && !!currentUser);
+        b.classList.toggle('hidden', !logged);
+      }
+      ensure();
+      setInterval(ensure, 500);
     })();
 </script>
 </body>
