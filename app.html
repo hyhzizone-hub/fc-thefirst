@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.89';
+    var FC_BUILD = 'rev.90';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -12360,8 +12360,9 @@
       tile('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', d.mom + '회', d.momRank, d.ready ? '통산 ' + (d.rs.mom.total || 0) + '회' : '', 'bg-violet-50') +
       tile('<i class="fa-solid fa-lock text-blue-600"></i>', 'GA/Q', d.gaQ == null ? '-' : d.gaQ.toFixed(2), d.gaQRank, '실점 / 쿼터', 'bg-blue-50') +
       tile('<i class="fa-solid fa-hand text-emerald-600"></i>', 'GK P', d.gkA + '점', d.gkaRank, d.ready ? '통산 ' + (d.rs.gka.total || 0) + '점' : '', 'bg-emerald-50') +
-      tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', 'COM', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ) + '점', d.devRank, 'GK ' + (d.ready ? (d.rs.dev.gkYear || 0) : d.gkQ) + ' · 심판 ' + (d.ready ? (d.rs.dev.refYear || 0) : d.refQ) + ' · 카풀 ' + (d.ready ? (d.rs.dev.cpYear || 0) : 0), 'bg-rose-50') +
-      '</div>';
+      tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', 'COM', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ) + '점', d.devRank, 'GK·심판·카풀 운전 합산', 'bg-rose-50') +
+      '</div>' +
+      '<p class="text-[11px] leading-relaxed text-gray-400 px-1">ATT 출석 · AP/Q 쿼터당 공격포인트 · GA/Q 쿼터당 실점 · GK P 골키퍼 점수 · COM 헌신 · M.O.M 경기 최우수</p>';
 
     var per = d.played ? Math.round((d.goals + d.assists) / d.played * 100) / 100 : 0;
     var fun =
@@ -19300,7 +19301,7 @@
             tile(GKA + '점', 'GK P', 'text-emerald-600') +
             tile(dev == null ? '-' : dev, 'COM') +
           '</div>' +
-          '<p class="text-[11px] text-gray-400">COM: GK·심판·카풀 운전 합산 · GK ' + gk + '쿼터 · 심판 ' + ref + '쿼터</p>' +
+          '<p class="text-[11px] leading-relaxed text-gray-400">ATT 출석 · AP/Q 쿼터당 공격포인트 · GA/Q 쿼터당 실점<br>GK P 골키퍼 점수 · COM GK·심판·카풀 운전 합산 · M.O.M 경기 최우수</p>' +
         '</div>';
 
         var team = '<div class="bg-white rounded-2xl shadow-sm p-4">' +
