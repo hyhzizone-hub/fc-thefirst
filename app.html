@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.112';
+    var FC_BUILD = 'rev.113';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11759,6 +11759,8 @@
        관여가 없는 수비수도 ATK와 MID 점수가 갈린다.
      DEF 포인트(실점 0/1/2골 이상): DF 5/4/3, MF 3/2/1,
        FW 2/1/0, GK 4/3/2.
+     M.O.M을 받으면 ATK·MID·DEF 결과 점수에 수상 횟수만큼
+       각각 1점씩 더한다(최대 100점).
      GK·ATT·COM은 기존대로다. GK 실제 기록이 있으면 전체 반영하고,
      없으면 60점 근처에 둔다.
      통계 점수 원본은 쓰지 않고 이미 불러온 기록으로만 계산한다. */
@@ -11990,7 +11992,7 @@
       });
     }
     var playedBy = {}, playedQBy = {}, goalBy = {}, assistBy = {}, involvedBy = {}, teamGoalsQBy = {};
-    var atkPtsBy = {}, midPtsBy = {}, defPtsBy = {};
+    var atkPtsBy = {}, midPtsBy = {}, defPtsBy = {}, momBy = {};
     var defQBy = {}, concededBy = {}, cleanBy = {}, gkQBy = {}, gkPtsBy = {}, gkConcededBy = {};
     var detailRaw = {};   // id -> pos -> {q, sum}
     var POS_CAT = FC_POS_CAT;
@@ -12061,6 +12063,15 @@
       var ids = [];
       (m.participantIds || []).forEach(function (id) { if (Number(id) && ids.indexOf(Number(id)) < 0) ids.push(Number(id)); });
       ids.forEach(function (id) { playedBy[id] = (playedBy[id] || 0) + 1; });
+      if (m.momStatus === '마감') {
+        (m.mom || []).forEach(function (n, i) {
+          var mid = Number((m.momIds || [])[i]) || 0;
+          if (!mid && n && memberIdsByName[n] && memberIdsByName[n].length === 1) {
+            mid = memberIdsByName[n][0];
+          }
+          if (mid && memberIdSet[mid]) momBy[mid] = (momBy[mid] || 0) + 1;
+        });
+      }
       var quarters = m.quarters || [];
       var matchYear = parseInt(String(m.date || '').slice(0, 4), 10) ||
         parseInt(String(selectedYear), 10) || 0;
@@ -12235,7 +12246,9 @@
           // 골키퍼 실제 기록이 없으면 기존대로 60점 근처에 둔다.
           return Math.max(50, Math.min(100, Math.round(63 + dev * 0.2)));
         }
-        return Math.max(50, Math.min(100, Math.round(75 + dev)));
+        var baseScore = Math.max(50, Math.min(100, Math.round(75 + dev)));
+        if (j < 3) baseScore = Math.min(100, baseScore + (momBy[id] || 0));
+        return baseScore;
       });
     });
     return out;
