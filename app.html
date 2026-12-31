@@ -1563,7 +1563,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.85';
+    var FC_BUILD = 'rev.86';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -5077,17 +5077,19 @@
       const members = players.filter(p => !p.isGuest && !p.isCompanion && Number(p.memberId) && all.byId[Number(p.memberId)]);
       // 시상·순위 후보는 해당 포지션 회원만: 2026년까지는 명단 포지션,
       // 2027년부터는 실제 전술 배치에서 가장 많이 뛴 포지션(동률이면 모두).
+      // 단 골키퍼는 실제로 뛴 GK 쿼터 기록이 있으면 후보에 넣는다.
       const POS_CAT = { FW: 'FW', ST: 'FW', LW: 'FW', RW: 'FW',
         MF: 'MF', AMF: 'MF', CAM: 'MF', CM: 'MF', LM: 'MF', RM: 'MF',
         DF: 'DF', CDM: 'DF', LWB: 'DF', RWB: 'DF', CB: 'DF', LB: 'DF', RB: 'DF', GK: 'GK' };
       const eligible = (p, g) => {
-        if (Number(year) < 2027) return POS_CAT[p.position] === g;
         const detail = all.detailById[Number(p.memberId)] || {};
         const qBy = { FW: 0, MF: 0, DF: 0, GK: 0 };
         Object.keys(detail).forEach(pos => {
           const c = POS_CAT[pos];
           if (c) qBy[c] += Number(detail[pos].q) || 0;
         });
+        if (g === 'GK' && qBy.GK > 0) return true;
+        if (Number(year) < 2027) return POS_CAT[p.position] === g;
         const maxQ = Math.max(qBy.FW, qBy.MF, qBy.DF, qBy.GK);
         return maxQ > 0 && qBy[g] === maxQ;
       };
@@ -11709,8 +11711,13 @@
     var detailRaw = {};   // id -> pos -> {q, sum}
     var POS_CAT = FC_POS_CAT;
     var rosterPosById = {};
+    var memberIdSet = {}, memberIdsByName = {};
     (players || []).forEach(function (p) {
       if (Number(p.memberId) && POS_CAT[p.position]) rosterPosById[Number(p.memberId)] = p.position;
+      if (Number(p.memberId) && !p.isGuest && !p.isCompanion) {
+        memberIdSet[Number(p.memberId)] = 1;
+        if (p.name) (memberIdsByName[p.name] = memberIdsByName[p.name] || []).push(Number(p.memberId));
+      }
     });
     function sideOfMatch(m, id) {
       var t = m.teamOfById ? String(m.teamOfById[id] || '').replace(/[^12]/g, '') : '';
@@ -11719,7 +11726,9 @@
       if (t && m.external) return 1;
       return 0;
     }
+    var quarterGkDetail = {};
     function addDetail(id, pos, side, q, qGoals, qAssists, qInvolved) {
+      if (pos === 'GK') quarterGkDetail[id] = 1;
       var conceded = side === 1 ? Number(q.score2) || 0 : Number(q.score1) || 0;
       if (!detailRaw[id]) detailRaw[id] = {};
       if (!detailRaw[id][pos]) detailRaw[id][pos] =
@@ -11745,6 +11754,7 @@
       var hasLineup = !assumeRoster &&
         quarters.some(function (q) { return q.lineup && q.lineup.length; });
       quarters.forEach(function (q) {
+        quarterGkDetail = {};
         var qGoals = {}, qAssists = {}, qInvolved = {};
         (q.goals || []).forEach(function (x) {
           var inv = {};
@@ -11779,6 +11789,29 @@
             }
           });
         }
+        // 골키퍼는 실제로 뛴 기록이 있으니 명단 가정(2026년)과
+        // 전술 배치(2027년)와 상관없이 GK 상세에 반영한다. 그래야
+        // GK 점수 제한(70점)이 풀리고 올해의 골키퍼 후보가 된다.
+        // 이미 GK로 센 쿼터(명단 GK·배치 GK)는 두 번 세지 않는다.
+        [[q.gk1Id, q.gk1, 1, Number(q.score2) || 0],
+         [q.gk2Id, q.gk2, 2, Number(q.score1) || 0]].forEach(function (pair) {
+          var id = Number(pair[0]) || 0;
+          if (!id && pair[1] && !(m.external && pair[2] === 2) &&
+              memberIdsByName[pair[1]] && memberIdsByName[pair[1]].length === 1) {
+            id = memberIdsByName[pair[1]][0];
+          }
+          if (!id) return;
+          gkQBy[id] = (gkQBy[id] || 0) + 1;
+          gkPtsBy[id] = (gkPtsBy[id] || 0) +
+            (pair[3] === 0 ? 3 : pair[3] === 1 ? 2 : pair[3] === 2 ? 1 : 0);
+          gkConcededBy[id] = (gkConcededBy[id] || 0) + pair[3];
+          if (memberIdSet[id]) {
+            if (!inQ[id]) inQ[id] = pair[2];
+            if (!quarterGkDetail[id]) {
+              addDetail(id, 'GK', pair[2], q, qGoals, qAssists, qInvolved);
+            }
+          }
+        });
         Object.keys(inQ).forEach(function (id) {
           var side = inQ[id];
           playedQBy[id] = (playedQBy[id] || 0) + 1;
@@ -11788,14 +11821,6 @@
           if (conceded === 0) cleanBy[id] = (cleanBy[id] || 0) + 1;
           teamGoalsQBy[id] = (teamGoalsQBy[id] || 0) +
             (side === 1 ? Number(q.score1) || 0 : Number(q.score2) || 0);
-        });
-        // GK 쿼터·포인트 (기록의 GK 기준)
-        [[q.gk1Id, Number(q.score2) || 0], [q.gk2Id, Number(q.score1) || 0]].forEach(function (pair) {
-          var id = Number(pair[0]) || 0;
-          if (!id) return;
-          gkQBy[id] = (gkQBy[id] || 0) + 1;
-          gkPtsBy[id] = (gkPtsBy[id] || 0) + (pair[1] === 0 ? 3 : pair[1] === 1 ? 2 : pair[1] === 2 ? 1 : 0);
-          gkConcededBy[id] = (gkConcededBy[id] || 0) + pair[1];
         });
       });
       goalsOf(m).forEach(function (x) {
