@@ -1561,7 +1561,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.68';
+    var FC_BUILD = 'rev.69';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -8370,6 +8370,7 @@
       if (!feeLiveOpen) return html;
       html += '<div class="space-y-2 p-3 bg-gray-50 border rounded-xl">' +
         '<p class="text-sm font-bold text-gray-800">실시간 입금 설정</p>' +
+        '<p class="text-[11px] text-gray-500">조건 글: 모임통장(5135)</p>' +
         '<label class="block text-[11px] font-semibold text-gray-600">보낼 주소</label>' +
         '<div class="flex gap-2"><input id="fee-live-url" readonly value="' + FEE_LIVE_URL + '" class="flex-1 min-w-0 px-2 py-2 border rounded-lg text-xs bg-white">' +
         '<button type="button" onclick="feeCopyText(\'fee-live-url\')" class="shrink-0 px-3 py-2 rounded-lg text-sm font-bold border border-gray-300 text-gray-700">복사</button></div>' +
