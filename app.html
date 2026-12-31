@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.94';
+    var FC_BUILD = 'rev.95';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -5144,8 +5144,8 @@
       };
       const itemsOf = g => members.filter(p => eligible(p, g)).map(p => ({
         name: p.name, label: nameLabelOf(p), memberId: p.memberId,
-        value: window.fcPosScore(all.byId[Number(p.memberId)], g,
-          window.fcGroupAdj(all.detailById[Number(p.memberId)], g)) || 0
+        value: window.fcGroupScore(all.byId[Number(p.memberId)],
+          all.detailById[Number(p.memberId)], g) || 0
       }));
       return { FW: itemsOf('FW'), MF: itemsOf('MF'), DF: itemsOf('DF'), GK: itemsOf('GK') };
     }
@@ -11694,13 +11694,16 @@
     });
   }
   /* ----- 포지션별 종합 점수: ATK·MID·DEF·GK만, ATT·COM 제외.
-     FW·MF·DF·GK 종합은 해당 지표를 대부분 반영해 지표와 가깝게 둔다. ----- */
+     FW·MF·DF·GK 종합은 해당 지표 그대로다(FW=ATK·MF=MID·DF=DEF·GK=GK).
+     다른 지표를 섞거나 세부 보정을 더하면 지표 순서와 종합 순서가
+     뒤집힌다(DEF가 가장 높은데 DF가 FW보다 낮아지는 식). 세부
+     포지션(RW·CB 등) 점수만 가중치와 세부 보정을 쓴다. ----- */
   var FC_POS_W = {
-    ST: [0.85, 0.15, 0, 0], LW: [0.75, 0.25, 0, 0], RW: [0.75, 0.25, 0, 0], FW: [0.9, 0.1, 0, 0],
+    ST: [0.85, 0.15, 0, 0], LW: [0.75, 0.25, 0, 0], RW: [0.75, 0.25, 0, 0], FW: [1, 0, 0, 0],
     CAM: [0.2, 0.7, 0.1, 0], AMF: [0.2, 0.7, 0.1, 0],
-    CM: [0.05, 0.65, 0.3, 0], LM: [0.1, 0.65, 0.25, 0], RM: [0.1, 0.65, 0.25, 0], MF: [0, 0.85, 0.15, 0],
+    CM: [0.05, 0.65, 0.3, 0], LM: [0.1, 0.65, 0.25, 0], RM: [0.1, 0.65, 0.25, 0], MF: [0, 1, 0, 0],
     CDM: [0, 0.3, 0.7, 0], LWB: [0.05, 0.2, 0.75, 0], RWB: [0.05, 0.2, 0.75, 0],
-    CB: [0, 0.1, 0.9, 0], LB: [0.05, 0.15, 0.8, 0], RB: [0.05, 0.15, 0.8, 0], DF: [0, 0.05, 0.95, 0],
+    CB: [0, 0.1, 0.9, 0], LB: [0.05, 0.15, 0.8, 0], RB: [0.05, 0.15, 0.8, 0], DF: [0, 0, 1, 0],
     GK: [0, 0, 0, 1]
   };
   function fcPosScore(scores, pos, adj) {
@@ -11735,7 +11738,10 @@
   // 포지션 종합 점수 표시값: 안 뛴 포지션도 지표 가중치로 계산해
   // 숫자로 보이되, 실제로 뛴 회원보다 높지 않게 평균 아래 70점으로 제한한다.
   function fcGroupScore(scores, detail, group) {
-    var sc = fcPosScore(scores, group, fcGroupAdj(detail, group));
+    // 세부 보정은 넣지 않는다: 뛴 포지션만 보정이 붙어 안 뛴
+    // 포지션보다 낮아지는 순서 뒤집힘이 생기고, 지표에 이미
+    // 반영된 기록이 이중으로 반영된다.
+    var sc = fcPosScore(scores, group, 0);
     if (sc == null) return null;
     if (fcGroupQ(detail, group) <= 0) sc = Math.min(sc, 70);
     return sc;
