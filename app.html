@@ -946,15 +946,15 @@
       </div>
       <!-- [순위]를 골랐을 때만: 순위 종류 -->
       <div id="rank-chips" class="hidden grid grid-cols-4 gap-1 text-xs font-bold -mt-2">
-        <button id="sub-goal" onclick="setStatsSub('goal')" class="py-1.5 rounded-full transition whitespace-nowrap">득점</button>
-        <button id="sub-assist" onclick="setStatsSub('assist')" class="py-1.5 rounded-full transition whitespace-nowrap">도움</button>
-        <button id="sub-attack" onclick="setStatsSub('attack')" class="py-1.5 rounded-full transition whitespace-nowrap">공격P</button>
+        <button id="sub-goal" onclick="setStatsSub('goal')" class="py-1.5 rounded-full transition whitespace-nowrap">GOAL</button>
+        <button id="sub-assist" onclick="setStatsSub('assist')" class="py-1.5 rounded-full transition whitespace-nowrap">AST</button>
+        <button id="sub-attack" onclick="setStatsSub('attack')" class="py-1.5 rounded-full transition whitespace-nowrap">AP/Q</button>
         <button id="sub-mom" onclick="setStatsSub('mom')" class="py-1.5 rounded-full transition whitespace-nowrap">M.O.M</button>
         <button id="sub-posFW" onclick="setStatsSub('posFW')" class="py-1.5 rounded-full transition whitespace-nowrap">FW</button>
         <button id="sub-posMF" onclick="setStatsSub('posMF')" class="py-1.5 rounded-full transition whitespace-nowrap">MF</button>
         <button id="sub-posDF" onclick="setStatsSub('posDF')" class="py-1.5 rounded-full transition whitespace-nowrap">DF</button>
         <button id="sub-posGK" onclick="setStatsSub('posGK')" class="py-1.5 rounded-full transition whitespace-nowrap">GK</button>
-        <button id="sub-devotion" onclick="setStatsSub('devotion')" class="py-1.5 rounded-full transition whitespace-nowrap">헌신</button>
+        <button id="sub-devotion" onclick="setStatsSub('devotion')" class="py-1.5 rounded-full transition whitespace-nowrap">COM</button>
       </div>
 
       <!-- 결산: 시즌 전체 기록 + 내 기록 (요약과 합침) -->
@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.106';
+    var FC_BUILD = 'rev.107';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -5007,7 +5007,7 @@
         if (!seasonResults) loadSeasonResults();
         return;
       }
-      if (recordStats && String(recordStats.year) === String(selectedYear) && !(sub === 'attack' && !recordStats.appearances) && !(sub === 'keeper' && (recordStats.keeper || []).some(x => x.twoYear == null))) {
+      if (recordStats && String(recordStats.year) === String(selectedYear) && !(sub === 'attack' && !recordStats.quarterAppearances) && !(sub === 'keeper' && (recordStats.keeper || []).some(x => x.twoYear == null))) {
         if (sub === 'summary') renderSummary();
         else renderRecordStats();
       } else {
@@ -5306,7 +5306,7 @@
       document.getElementById('basis-total').className = 'py-2 rounded-lg transition ' +
         (total ? 'bg-white text-blue-900 shadow-sm' : 'text-gray-500 hover:text-gray-700');
 
-      const titles = { goal: '득점 순위', assist: '도움 순위', attack: '경기당 공격포인트 순위', mom: 'M.O.M 순위', posFW: 'FW 점수 순위', posMF: 'MF 점수 순위', posDF: 'DF 점수 순위', posGK: 'GK 점수 순위', devotion: '헌신 순위 (GK·심판 1점 + 카풀 운전 0.5점)' };
+      const titles = { goal: '득점 순위', assist: '도움 순위', attack: '쿼터당 공격포인트 순위', mom: 'M.O.M 순위', posFW: 'FW 점수 순위', posMF: 'MF 점수 순위', posDF: 'DF 점수 순위', posGK: 'GK 점수 순위', devotion: '헌신 순위 (GK·심판 1점 + 카풀 운전 0.5점)' };
       const scope = POS_SUBS.includes(statsSub) ? `${selectedYear} 시즌` : (total ? '통산' : `${selectedYear} 시즌`);
       document.getElementById('rs-title').textContent = `${scope} · ${titles[statsSub] || ''}`;
 
@@ -5356,13 +5356,14 @@
         }));
         summary = `${matchNum}경기 · 총 ${sum(items.map(i => i.value))}회 선정`;
       } else if (statsSub === 'attack') {
-        // 경기당 공격포인트: 전체 경기의 50% 이상 출전한 회원만 (홀수면 올림)
-        const need = Math.ceil(matchNum / 2);
+        // 쿼터당 공격포인트: 전체 쿼터의 50% 이상 출전한 회원만 (홀수면 올림)
+        const quarterNum = total ? (recordStats.quarterTotal || 0) : (recordStats.quarterCount || 0);
+        const need = Math.ceil(quarterNum / 2);
         const pts = {};
         [recordStats.goals, recordStats.assists].forEach(list => (list || []).forEach(x => {
           pts[x.memberId] = (pts[x.memberId] || 0) + (total ? x.total : x.year);
         }));
-        items = (recordStats.appearances || []).map(x => {
+        items = (recordStats.quarterAppearances || []).map(x => {
           const played = total ? x.total : x.year;
           const p = pts[x.memberId] || 0;
           const val = played ? Math.round((p / played) * 10000) / 10000 : 0;
@@ -5370,11 +5371,11 @@
             name: x.label || x.name, memberId: x.memberId,
             value: val, other: p, played,
             label: val.toFixed(2),
-            sub: `${p}P · ${played}경기`
+            sub: `${p}P · ${played}쿼터`
           };
-        }).filter(i => matchNum > 0 && i.played >= need);
-        summary = `${matchNum}경기 · ${need}경기 이상 출전`;
-        note = `<p class="text-[11px] text-gray-400 pt-3">전체 경기의 50% 이상 출전한 회원만 표시해요. (${matchNum}경기 중 ${need}경기 이상)</p>`;
+        }).filter(i => quarterNum > 0 && i.played >= need);
+        summary = `${quarterNum}쿼터 · ${need}쿼터 이상 출전`;
+        note = `<p class="text-[11px] text-gray-400 pt-3">전체 쿼터의 50% 이상 출전한 회원만 표시해요. (${quarterNum}쿼터 중 ${need}쿼터 이상)</p>`;
       } else {
         items = recordStats.devotion.map(x => ({
           name: x.label || x.name, memberId: x.memberId,
