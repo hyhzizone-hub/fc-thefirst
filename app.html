@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.116';
+    var FC_BUILD = 'rev.117';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -12674,9 +12674,9 @@
       { i: '🎩', t: '해트트릭', ok: d.hat >= 1 },
       { i: '🎯', t: '첫 도움', ok: d.assists >= 1 },
       { i: '👑', t: 'M.O.M', ok: d.mom >= 1 || momTot >= 1 },
-      { i: '🔗', t: '3연속 출전', ok: d.streakBest >= 3 },
+      { i: '🔗', t: '3연속 ATT', ok: d.streakBest >= 3 },
       { i: '🏅', t: '개근', ok: d.me.rate >= 100 && d.me.totalGames >= 3 },
-      { i: '🧤', t: '헌신', ok: (d.rs.dev.year || (d.gkQ + d.refQ)) >= 1 }
+      { i: '🙌', t: 'COM', ok: (d.rs.dev.year || (d.gkQ + d.refQ)) >= 1 }
     ];
   }
 
@@ -15781,8 +15781,8 @@
       };
       var DEF = {};
       var ICON = { goal: 'fa-futbol', assist: 'fa-handshake', mom: 'fa-star', win: 'fa-trophy', play: 'fa-shirt', streak: 'fa-fire',
-        multi: 'fa-hat-wizard', maker: 'fa-wand-magic-sparkles', clean: 'fa-shield-halved', defender: 'fa-user-shield', keeper: 'fa-hand', devote: 'fa-hand-holding-heart', carpool: 'fa-car-side' };
-      var SERIES_ORDER = ['mom', 'goal', 'assist', 'win', 'multi', 'maker', 'streak', 'play', 'clean', 'defender', 'keeper', 'devote', 'carpool'];
+        multi: 'fa-hat-wizard', maker: 'fa-wand-magic-sparkles', clean: 'fa-hand', defender: 'fa-shield-halved', devote: 'fa-hand-holding-heart', carpool: 'fa-car-side' };
+      var SERIES_ORDER = ['mom', 'goal', 'assist', 'win', 'multi', 'maker', 'streak', 'play', 'clean', 'defender', 'devote', 'carpool'];
       window.medalRegister = function (defs) { (defs || []).forEach(function (d) { if (d && d.id) DEF[d.id] = d; }); };
       function info(id) {
         var d = DEF[id];
