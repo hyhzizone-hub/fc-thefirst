@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.109';
+    var FC_BUILD = 'rev.110';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11837,8 +11837,10 @@
     return '<div class="grid grid-cols-4 gap-2 mt-2">' + items.map(function (it) {
       return '<div class="rounded-xl py-2 text-center" style="background:' + it[2] + '">' +
         '<p class="text-[11px] font-bold" style="color:' + it[1] + '">' + it[0] + '</p>' +
-        '<p class="text-lg font-extrabold text-gray-900">' +
-        fcGroupScore(scores, detail, it[0]) + '</p></div>';
+        '<p class="text-lg font-extrabold text-gray-900 leading-tight">' +
+        fcGroupScore(scores, detail, it[0]) + '</p>' +
+        '<p class="text-[11px] font-semibold text-gray-500 leading-tight">' +
+        fcGroupQ(detail, it[0]) + '쿼터</p></div>';
     }).join('') + '</div>';
   }
   // 시즌 경기 목록으로 기준 충족 회원 전원의 여섯 지표를 한 번에 계산
