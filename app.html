@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.104';
+    var FC_BUILD = 'rev.105';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -12153,7 +12153,7 @@
         (playedBy[p.memberId] || 0) >= need;
     });
     var out = { need: need, lack: sm.length < 3 || pool.length < 5, byId: {}, detailById: detailById,
-      involvedBy: involvedBy, cleanBy: cleanBy, defQBy: defQBy, concededBy: concededBy,
+      involvedBy: involvedBy, cleanBy: cleanBy, defQBy: defQBy, concededBy: concededBy, defPtsBy: defPtsBy,
       goalBy: goalBy, assistBy: assistBy,
       playedBy: playedBy, playedQBy: playedQBy };
     if (out.lack) return out;
@@ -12517,10 +12517,20 @@
     }
     var apRates = rateList(apNumBy, radarMaps ? radarMaps.playedQBy : {}, false);
     var gaRates = rateList(radarMaps ? radarMaps.concededBy : {}, radarMaps ? radarMaps.defQBy : {}, true);
+    var defPtsList = [], defPtsPool = [], quarterList = [], quarterPool = [];
+    if (radarMaps) {
+      (players || []).forEach(function (p) {
+        if (p.isGuest || p.isCompanion || !Number(p.memberId)) return;
+        var pid = Number(p.memberId);
+        defPtsPool.push(pid); quarterPool.push(pid);
+        defPtsList.push({ memberId: pid, year: (radarMaps.defPtsBy || {})[pid] || 0 });
+        quarterList.push({ memberId: pid, year: (radarMaps.playedQBy || {})[pid] || 0 });
+      });
+    }
 
     return {
       name: name, year: year, ready: ready, sm: sm, mine: mine, log: log,
-      played: mine.length, seasonMatches: sm.length,
+      played: mine.length, quarters: myPQ, quarterRank: radarMaps ? rankIn(quarterList, 'year', quarterPool) : null, seasonMatches: sm.length,
       goals: tG, assists: tA, multi: multi, hat: hat, mom: mom, gkQ: gkQ, refQ: refQ, defA: defA, gkA: gkA,
       W: W, D: D, L: L, known: known,
       streakNow: cur, streakBest: best,
@@ -12540,6 +12550,8 @@
       apQRank: !radarMaps ? null : (myPQ ? rankIn(apRates.list, 'year', apRates.pool) : { below: true }),
       gaQ: radarMaps ? (myDQ ? Math.round((radarMaps.concededBy[myMapId] || 0) / myDQ * 100) / 100 : 0) : null,
       gaQRank: !radarMaps ? null : (myDQ ? rankIn(gaRates.list, 'year', gaRates.pool) : { below: true }),
+      defP: radarMaps ? ((radarMaps.defPtsBy || {})[myMapId] || 0) : null,
+      defPRank: radarMaps ? rankIn(defPtsList, 'year', defPtsPool) : null,
       fromPartner: topPairs(fromPartner), toPartner: topPairs(toPartner)
     };
   }
@@ -12618,7 +12630,7 @@
         '<p class="text-sm font-bold text-red-200 mt-1">' + t[0] + ' ' + t[1] + '</p>' +
         '<div id="me-hero-badges" class="hidden"></div>' +
         '<div class="grid grid-cols-4 gap-2 mt-4 text-center">' +
-          hs('출전', d.played, d.attRank) + hs('GOAL', d.goals, d.goalRank) + hs('AST', d.assists, d.assistRank) + hs('M.O.M', d.mom, d.momRank) +
+          hs('QUARTER', d.quarters, d.quarterRank) + hs('GOAL', d.goals, d.goalRank) + hs('AST', d.assists, d.assistRank) + hs('M.O.M', d.mom, d.momRank) +
         '</div>' +
       '</div>';
 
@@ -12627,24 +12639,24 @@
       '<div class="bg-red-50 rounded-2xl shadow-sm p-4">' +
         '<div class="flex items-end justify-between">' +
           '<div><p class="text-[11px] text-gray-500 font-semibold"><i class="fa-solid fa-calendar-check mr-1"></i>ATT</p>' +
-          '<p class="text-2xl font-extrabold text-gray-900">' + (d.me.playedCount || 0) + '<span class="text-sm font-bold text-gray-400"> / ' + (d.me.totalGames || 0) + '경기</span></p></div>' +
+          '<p class="text-2xl font-extrabold text-gray-900">' + (d.me.playedCount || 0) + '<span class="text-sm font-bold text-gray-400"> / ' + (d.me.totalGames || 0) + '</span></p></div>' +
           '<div class="text-right"><p class="text-xl font-extrabold text-red-600">' + rate + '%</p>' +
           '<p class="text-xs font-extrabold text-gray-600">' + rankTxt(d.attRank) + '</p></div>' +
         '</div>' +
         '<div class="h-2.5 bg-white/70 rounded-full mt-3 overflow-hidden"><div style="width:' + Math.min(100, rate) + '%;background:linear-gradient(90deg,#ef4444,#b91c1c)" class="h-full rounded-full"></div></div>' +
-        '<p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-fire text-orange-400 mr-1"></i>연속 출전 ' + d.streakNow + '경기 · 최고 ' + d.streakBest + '경기 <span class="font-bold text-gray-500">(최고 ' + rankTxt(d.streakRank) + ')</span></p>' +
+        '<p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-fire text-orange-400 mr-1"></i>연속 출전 ' + d.streakNow + ' · 최고 ' + d.streakBest + ' <span class="font-bold text-gray-500">(최고 ' + rankTxt(d.streakRank) + ')</span></p>' +
       '</div>';
 
     var tiles = '<div class="grid grid-cols-2 gap-2">' +
-      tile('<i class="fa-solid fa-futbol text-orange-500"></i>', 'GOAL', d.goals + '골', d.goalRank, d.ready ? '통산 ' + (d.rs.goal.total || 0) + '골' : '', 'bg-orange-50') +
-      tile('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', 'AST', d.assists + '도움', d.assistRank, d.ready ? '통산 ' + (d.rs.assist.total || 0) + '도움' : '', 'bg-sky-50') +
+      tile('<i class="fa-solid fa-futbol text-orange-500"></i>', 'GOAL', d.goals, d.goalRank, d.ready ? '통산 ' + (d.rs.goal.total || 0) : '', 'bg-orange-50') +
+      tile('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', 'AST', d.assists, d.assistRank, d.ready ? '통산 ' + (d.rs.assist.total || 0) : '', 'bg-sky-50') +
       tile('<i class="fa-solid fa-chart-line text-sky-500"></i>', 'AP/Q', d.apQ == null ? '-' : d.apQ.toFixed(2), d.apQRank, '득점+도움 / 쿼터', 'bg-sky-50') +
-      tile('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', d.mom + '회', d.momRank, d.ready ? '통산 ' + (d.rs.mom.total || 0) + '회' : '', 'bg-violet-50') +
-      tile('<i class="fa-solid fa-lock text-blue-600"></i>', 'GA/Q', d.gaQ == null ? '-' : d.gaQ.toFixed(2), d.gaQRank, '실점 / 쿼터', 'bg-blue-50') +
-      tile('<i class="fa-solid fa-hand text-emerald-600"></i>', 'GK P', d.gkA + '점', d.gkaRank, d.ready ? '통산 ' + (d.rs.gka.total || 0) + '점' : '', 'bg-emerald-50') +
-      tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', 'COM', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ) + '점', d.devRank, 'GK·심판·카풀 운전 합산', 'bg-rose-50') +
+      tile('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', d.mom, d.momRank, d.ready ? '통산 ' + (d.rs.mom.total || 0) : '', 'bg-violet-50') +
+      tile('<i class="fa-solid fa-lock text-blue-600"></i>', 'DEF P', d.defP == null ? '-' : d.defP, d.defPRank, '디펜스 포인트', 'bg-blue-50') +
+      tile('<i class="fa-solid fa-hand text-emerald-600"></i>', 'GK P', d.gkA, d.gkaRank, d.ready ? '통산 ' + (d.rs.gka.total || 0) : '', 'bg-emerald-50') +
+      tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', 'COM', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ), d.devRank, 'GK·심판·카풀 운전 합산', 'bg-rose-50') +
       '</div>' +
-      '<p class="text-[11px] leading-relaxed text-gray-400 px-1">ATT 출석 · AP/Q 쿼터당 공격포인트 · GA/Q 쿼터당 실점 · GK P 골키퍼 점수 · COM 헌신 · M.O.M 경기 최우수</p>';
+      '<p class="text-[11px] leading-relaxed text-gray-400 px-1">ATT 출석 · QUARTER 참여한 쿼터 · AP/Q 쿼터당 공격포인트 · DEF P 디펜스 포인트 · GK P 골키퍼 점수 · COM 헌신 · M.O.M 경기 최우수</p>';
 
     var per = d.played ? Math.round((d.goals + d.assists) / d.played * 100) / 100 : 0;
     var fun =
@@ -19607,22 +19619,22 @@
         var pcPQ = seasonPc && pcId ? (seasonPc.playedQBy[pcId] || 0) : 0;
         var pcDQ = seasonPc && pcId ? (seasonPc.defQBy[pcId] || 0) : 0;
         var pcApQ = pcPQ ? (((seasonPc.goalBy[pcId] || 0) + (seasonPc.assistBy[pcId] || 0)) / pcPQ).toFixed(2) : '-';
-        var pcGaQ = pcDQ ? ((seasonPc.concededBy[pcId] || 0) / pcDQ).toFixed(2) : '-';
+        var pcDefP = seasonPc && pcId ? ((seasonPc.defPtsBy || {})[pcId] || 0) : '-';
 
         var season = '<div class="bg-white rounded-2xl shadow-sm p-4 space-y-2">' +
           '<h4 class="text-sm font-bold text-gray-800"><i class="fa-solid fa-chart-simple text-red-500 mr-1.5"></i>이번 시즌</h4>' +
           '<div class="grid grid-cols-3 gap-1">' +
-            tile((p.playedCount || 0) + '회', 'ATT') +
-            tile(mine.length + '경기', '출전') +
+            tile(p.playedCount || 0, 'ATT') +
+            tile(pcPQ, 'QUARTER') +
             tile(G, 'GOAL', 'text-orange-600') +
             tile(A, 'AST', 'text-sky-600') +
             tile(pcApQ, 'AP/Q', 'text-sky-600') +
             tile(MOM, 'M.O.M', 'text-violet-600') +
-            tile(pcGaQ, 'GA/Q', 'text-blue-600') +
-            tile(GKA + '점', 'GK P', 'text-emerald-600') +
+            tile(pcDefP, 'DEF P', 'text-blue-600') +
+            tile(GKA, 'GK P', 'text-emerald-600') +
             tile(dev == null ? '-' : dev, 'COM') +
           '</div>' +
-          '<p class="text-[11px] leading-relaxed text-gray-400">ATT 출석 · AP/Q 쿼터당 공격포인트 · GA/Q 쿼터당 실점<br>GK P 골키퍼 점수 · COM GK·심판·카풀 운전 합산 · M.O.M 경기 최우수</p>' +
+          '<p class="text-[11px] leading-relaxed text-gray-400">ATT 출석 · QUARTER 참여한 쿼터 · AP/Q 쿼터당 공격포인트 · DEF P 디펜스 포인트<br>GK P 골키퍼 점수 · COM GK·심판·카풀 운전 합산 · M.O.M 경기 최우수</p>' +
         '</div>';
 
         var team = '<div class="bg-white rounded-2xl shadow-sm p-4">' +
