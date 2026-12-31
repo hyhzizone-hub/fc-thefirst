@@ -1563,7 +1563,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.83';
+    var FC_BUILD = 'rev.84';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -5075,7 +5075,23 @@
       const all = window.fcRadarAll(sm);
       if (all.lack) return { lack: true, need: all.need };
       const members = players.filter(p => !p.isGuest && !p.isCompanion && Number(p.memberId) && all.byId[Number(p.memberId)]);
-      const itemsOf = g => members.map(p => ({
+      // 시상·순위 후보는 해당 포지션 회원만: 2026년까지는 명단 포지션,
+      // 2027년부터는 실제 전술 배치에서 가장 많이 뛴 포지션(동률이면 모두).
+      const POS_CAT = { FW: 'FW', ST: 'FW', LW: 'FW', RW: 'FW',
+        MF: 'MF', AMF: 'MF', CAM: 'MF', CM: 'MF', LM: 'MF', RM: 'MF',
+        DF: 'DF', CDM: 'DF', LWB: 'DF', RWB: 'DF', CB: 'DF', LB: 'DF', RB: 'DF', GK: 'GK' };
+      const eligible = (p, g) => {
+        if (Number(year) < 2027) return POS_CAT[p.position] === g;
+        const detail = all.detailById[Number(p.memberId)] || {};
+        const qBy = { FW: 0, MF: 0, DF: 0, GK: 0 };
+        Object.keys(detail).forEach(pos => {
+          const c = POS_CAT[pos];
+          if (c) qBy[c] += Number(detail[pos].q) || 0;
+        });
+        const maxQ = Math.max(qBy.FW, qBy.MF, qBy.DF, qBy.GK);
+        return maxQ > 0 && qBy[g] === maxQ;
+      };
+      const itemsOf = g => members.filter(p => eligible(p, g)).map(p => ({
         name: p.name, label: nameLabelOf(p), memberId: p.memberId,
         value: window.fcPosScore(all.byId[Number(p.memberId)], g,
           window.fcGroupAdj(all.detailById[Number(p.memberId)], g)) || 0
@@ -11648,6 +11664,15 @@
     });
     return q ? sum / q : 0;
   }
+  function fcGroupQ(detail, group) {
+    if (!detail) return 0;
+    var q = 0;
+    (FC_GROUP_POS[group] || []).forEach(function (pos) {
+      var d = detail[pos];
+      if (d && d.q) q += Number(d.q) || 0;
+    });
+    return q;
+  }
   function fcGroupPosHtml(scores, detail) {
     var items = [
       ['FW', '#dc2626', '#fef2f2'], ['MF', '#0284c7', '#f0f9ff'],
@@ -11656,7 +11681,9 @@
     return '<div class="grid grid-cols-4 gap-2 mt-2">' + items.map(function (it) {
       return '<div class="rounded-xl py-2 text-center" style="background:' + it[2] + '">' +
         '<p class="text-[11px] font-bold" style="color:' + it[1] + '">' + it[0] + '</p>' +
-        '<p class="text-lg font-extrabold text-gray-900">' + fcPosScore(scores, it[0], fcGroupAdj(detail, it[0])) + '</p></div>';
+        '<p class="text-lg font-extrabold text-gray-900">' +
+        (fcGroupQ(detail, it[0]) > 0
+          ? fcPosScore(scores, it[0], fcGroupAdj(detail, it[0])) : '-') + '</p></div>';
     }).join('') + '</div>';
   }
   // 시즌 경기 목록으로 기준 충족 회원 전원의 여섯 지표를 한 번에 계산
@@ -11928,11 +11955,17 @@
         fcPosCache = { key: key, byId: allPos.byId, detailById: allPos.detailById };
       }
       var scores = fcPosCache.byId[id];
-      return scores ? fcPosScore(scores, pos, fcDetailAdj(fcPosCache.detailById && fcPosCache.detailById[id], pos)) : null;
+      if (!scores) return null;
+      var detail = fcPosCache.detailById && fcPosCache.detailById[id];
+      var sc = fcPosScore(scores, pos, fcDetailAdj(detail, pos));
+      if (sc != null && fcGroupQ(detail, FC_POS_CAT[pos]) <= 0) sc = Math.min(sc, 75);
+      return sc;
     } catch (e) { return null; }
   };
   window.fcPosScore = fcPosScore;
   window.fcGroupAdj = fcGroupAdj;
+  window.fcGroupQ = fcGroupQ;
+  window.fcGroupPosHtml = fcGroupPosHtml;
   window.fcRadarAll = fcRadarAll;
   window.fcRadarHtml = fcRadarHtml;
 
