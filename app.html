@@ -1561,7 +1561,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.71';
+    var FC_BUILD = 'rev.72';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -9400,11 +9400,11 @@
     (function () {
       var THRESHOLD = 70;   // 이만큼(px) 당기면 새로고침
       var MAX_PULL = 110;
-      var startY = 0, startX = 0, pulling = false, armed = false, busy = false;
+      var startY = 0, startX = 0, pulling = false, armed = false, busy = false, keepView = null;
 
       var st = document.createElement('style');
       st.textContent =
-        'html,body{overscroll-behavior-y:contain;}' +
+        'html,body{overscroll-behavior-y:none;}' +
         '#ptr{position:fixed;left:50%;top:0;z-index:60;width:40px;height:40px;margin-left:-20px;border-radius:50%;' +
         'background:#171717;border:2px solid #dc2626;color:#ef4444;display:flex;align-items:center;justify-content:center;' +
         'box-shadow:0 4px 14px rgba(0,0,0,.45);opacity:0;transform:translateY(-50px);pointer-events:none;}' +
@@ -9445,7 +9445,7 @@
         if (window.fcZoomed && window.fcZoomed()) return;   // 확대 중에는 당겨서 새로고침 안 함
         if (typeof currentUser === 'undefined' || !currentUser) return;
         if (!atTop() || modalOpen()) return;
-        if (e.target.closest && e.target.closest('input,textarea,select,.soccer-pitch,.overflow-x-auto')) return;
+        if (e.target.closest && e.target.closest('input,textarea,select,[data-slot]')) return;
         startY = e.touches[0].clientY;
         startX = e.touches[0].clientX;
         pulling = true;
@@ -9464,12 +9464,24 @@
         el.firstChild.className = armed ? 'fa-solid fa-rotate-right' : 'fa-solid fa-arrow-down';
       }, { passive: false });
 
+      // 새로고침하는 사이 홈으로 튀면 보던 화면으로 되돌림 (메뉴를 직접 누르면 취소)
+      document.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('#fc-bottom-nav,.nav-tab')) keepView = null;
+      }, true);
       document.addEventListener('touchend', function () {
         if (!pulling) return;
         pulling = false;
         if (!armed) { hide(); return; }
         armed = false;
         busy = true;
+        keepView = (typeof currentView === 'string' && currentView !== 'roster' && currentView !== 'roster-list') ? currentView : null;
+        [250, 900, 1800, 3200, 5000].forEach(function (ms) {
+          setTimeout(function () {
+            if (keepView && typeof currentView === 'string' && currentView === 'roster') {
+              try { switchView(keepView); } catch (e) {}
+            }
+          }, ms);
+        });
         el.classList.add('snap');
         el.style.opacity = '1';
         el.style.transform = 'translateY(70px)';
