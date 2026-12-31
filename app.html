@@ -1561,7 +1561,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.72';
+    var FC_BUILD = 'rev.73';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11646,6 +11646,67 @@
     return { rank: rank, of: members.length, tied: tied };
   }
 
+
+  /* ===== 선수 지표 오각형 (공격·수비·골키퍼·성실·헌신) =====
+     전체 회원 평균 75점, 편차 1만큼 10점, 최소 50점·최대 100점.
+     통계 점수 원본은 쓰지 않고 이미 불러온 기록으로만 계산한다. */
+  function fcRadarZ(values) {
+    var n = values.length;
+    if (!n) return [];
+    var mean = values.reduce(function (a, v) { return a + v; }, 0) / n;
+    var sd = Math.sqrt(values.reduce(function (a, v) { return a + (v - mean) * (v - mean); }, 0) / n);
+    if (!sd) return values.map(function () { return 0; });
+    return values.map(function (v) { return (v - mean) / sd; });
+  }
+  function fcRadarScores(rawSets, myIdx) {
+    return rawSets.map(function (values) {
+      var z = fcRadarZ(values)[myIdx] || 0;
+      return Math.max(50, Math.min(100, Math.round(75 + 10 * z)));
+    });
+  }
+  function fcRadarHtml(radar) {
+    var head = '<div class="bg-white rounded-2xl shadow-sm p-4">' +
+      '<h4 class="text-sm font-bold text-gray-800">선수 지표</h4>';
+    if (!radar || radar.loading) return head + '<p class="text-xs text-gray-400 text-center py-6">집계 중…</p></div>';
+    if (radar.lack) return head + '<p class="text-xs text-gray-400 text-center py-6">자료 부족 · ' + radar.need + '경기 이상 출전하면 보여요</p></div>';
+    var labels = ['공격', '수비', '골키퍼', '성실', '헌신'];
+    var colors = ['#dc2626', '#2563eb', '#ca8a04', '#16a34a', '#ea580c'];
+    var cx = 160, cy = 132, R = 92;
+    function pt(i, score) {
+      var ang = (-90 + i * 72) * Math.PI / 180;
+      var r = R * score / 100;
+      return [cx + r * Math.cos(ang), cy + r * Math.sin(ang)];
+    }
+    function ring(score) {
+      return [0, 1, 2, 3, 4].map(function (i) {
+        var p = pt(i, score); return p[0].toFixed(1) + ',' + p[1].toFixed(1);
+      }).join(' ');
+    }
+    var axes = [0, 1, 2, 3, 4].map(function (i) {
+      var p = pt(i, 100);
+      return '<line x1="' + cx + '" y1="' + cy + '" x2="' + p[0].toFixed(1) + '" y2="' + p[1].toFixed(1) + '" stroke="#e5e7eb"/>';
+    }).join('');
+    var dots = radar.scores.map(function (s, i) {
+      var p = pt(i, s);
+      return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="4.5" fill="' + colors[i] + '"/>';
+    }).join('');
+    var texts = radar.scores.map(function (s, i) {
+      var p = pt(i, 118);
+      var x = Math.max(38, Math.min(282, p[0]));
+      var y = Math.max(16, Math.min(248, p[1] + 5));
+      return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="middle" font-size="14" font-weight="700" fill="' + colors[i] + '">' + labels[i] + ' ' + s + '</text>';
+    }).join('');
+    return head +
+      '<svg viewBox="0 0 320 260" width="100%" height="260" role="img" aria-label="공격 수비 골키퍼 성실 헌신 오각형">' +
+      '<polygon points="' + ring(100) + '" fill="none" stroke="#e5e7eb"/>' +
+      '<polygon points="' + ring(75) + '" fill="none" stroke="#e5e7eb"/>' +
+      '<polygon points="' + ring(50) + '" fill="none" stroke="#e5e7eb"/>' + axes +
+      '<polygon points="' + radar.scores.map(function (s, i) { var p = pt(i, s); return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') +
+      '" fill="rgba(167,139,250,.35)" stroke="#8b5cf6" stroke-width="2" stroke-linejoin="round"/>' +
+      dots + texts + '</svg></div>';
+  }
+  /* ===== 선수 지표 오각형 끝 ===== */
+
   var lastShare = '';
 
   function compute() {
@@ -11792,6 +11853,72 @@
       ? rankIn(perVals, 'year', perVals.map(function (x) { return x.memberId; }))
       : { below: true };
 
+
+    /* ----- 선수 지표: 이미 불러온 경기·통계로만 계산 (추가 요청 없음) ----- */
+    var radar = { loading: true };
+    (function () {
+      if (!ready) return;
+      var need = Math.max(3, Math.ceil(sm.length * 0.3));
+      if (sm.length < 3 || myPlayed < need) { radar = { lack: true, need: need }; return; }
+      // 수비 재료: 참가한 경기 쿼터의 팀 실점·무실점 (쿼터 시작 배치 정보가 없어 경기 단위)
+      var defQBy = {}, concededBy = {}, cleanBy = {};
+      sm.forEach(function (m) {
+        var ids = [];
+        (m.participantIds || []).forEach(function (id) { if (Number(id) && ids.indexOf(Number(id)) < 0) ids.push(Number(id)); });
+        ids.forEach(function (id) {
+          var t = m.teamOfById ? String(m.teamOfById[id] || '').replace(/[^12]/g, '') : '';
+          var side = 0;
+          if (t && String(m.team1).replace(/\s/g, '') === t + '팀') side = 1;
+          else if (t && String(m.team2).replace(/\s/g, '') === t + '팀') side = 2;
+          else if (t && m.external) side = 1;
+          if (!side) return;
+          (m.quarters || []).forEach(function (q) {
+            var conceded = side === 1 ? Number(q.score2) || 0 : Number(q.score1) || 0;
+            defQBy[id] = (defQBy[id] || 0) + 1;
+            concededBy[id] = (concededBy[id] || 0) + conceded;
+            if (conceded === 0) cleanBy[id] = (cleanBy[id] || 0) + 1;
+          });
+        });
+      });
+      function yearMap(list) {
+        var map = {};
+        (list || []).forEach(function (x) { if (Number(x.memberId)) map[Number(x.memberId)] = Number(x.year) || 0; });
+        return map;
+      }
+      var defVoteBy = yearMap(recordStats.defender);
+      var keeperBy = yearMap(recordStats.keeper);
+      var devotionBy = yearMap(recordStats.devotion);
+      var pool = (players || []).filter(function (p) {
+        return !p.isGuest && !p.isCompanion && !p.dormant && Number(p.memberId) &&
+          (playedBy[p.memberId] || 0) >= need;
+      });
+      var myIdx = -1;
+      pool.forEach(function (p, i) { if (myIdx < 0 && isMe(p.memberId, p.name)) myIdx = i; });
+      if (myIdx < 0 || pool.length < 5) { radar = { lack: true, need: need }; return; }
+      var attackRaw = [], concededRaw = [], cleanRaw = [], defVoteRaw = [],
+        keeperRaw = [], sincereRaw = [], devotionRaw = [];
+      pool.forEach(function (p) {
+        var id = Number(p.memberId), played = playedBy[id] || 0;
+        attackRaw.push(played ? (pointBy[id] || 0) / played : 0);
+        concededRaw.push(defQBy[id] ? (concededBy[id] || 0) / defQBy[id] : null);
+        cleanRaw.push(defQBy[id] ? (cleanBy[id] || 0) / defQBy[id] : null);
+        defVoteRaw.push(played ? (defVoteBy[id] || 0) / played : 0);
+        keeperRaw.push(keeperBy[id] || 0);
+        sincereRaw.push(Number(p.rate) || 0);
+        devotionRaw.push(devotionBy[id] || 0);
+      });
+      function fillNull(values) {
+        var known = values.filter(function (v) { return v != null; });
+        var avg = known.length ? known.reduce(function (a, v) { return a + v; }, 0) / known.length : 0;
+        return values.map(function (v) { return v == null ? avg : v; });
+      }
+      var zConceded = fcRadarZ(fillNull(concededRaw));
+      var zClean = fcRadarZ(fillNull(cleanRaw));
+      var zDefVote = fcRadarZ(defVoteRaw);
+      var defenseRaw = pool.map(function (_, i) { return (-zConceded[i] + zClean[i] + zDefVote[i]) / 3; });
+      radar = { scores: fcRadarScores([attackRaw, defenseRaw, keeperRaw, sincereRaw, devotionRaw], myIdx) };
+    })();
+
     var rs = ready ? {
       goal: find(recordStats.goals), assist: find(recordStats.assists),
       mom: find(recordStats.mom), dev: find(recordStats.devotion),
@@ -11815,7 +11942,7 @@
       multiRank: rankIn(byList(multiBy), 'year'),
       hatRank: rankIn(byList(hatBy), 'year'),
       streakRank: rankIn(byList(bestBy), 'year'),
-      rs: rs,
+      rs: rs, radar: radar,
       fromPartner: topPairs(fromPartner), toPartner: topPairs(toPartner)
     };
   }
@@ -11972,7 +12099,7 @@
 
     var note = d.ready ? '' : '<p class="text-[11px] text-center text-amber-600">통계를 불러오지 못해 일부 순위가 비어 있어요.</p>';
     badgeHtml = '<div id="me-ins" class="space-y-3"></div>';   // 배지·케미 (서버 계산, 업적 배지 패치가 채움)
-    box.innerHTML = hero + attend + tiles + fun + badgeHtml + '<div id="me-act"></div>' + logHtml + note +
+    box.innerHTML = hero + fcRadarHtml(d.radar) + attend + tiles + fun + badgeHtml + '<div id="me-act"></div>' + logHtml + note +
       '<button type="button" id="me-logout-all" class="w-full py-2 mt-2 rounded-xl text-xs font-bold bg-white text-gray-500 border border-gray-200">모든 기기에서 로그아웃</button>' +
       '<div id="me-wd"></div>';
     $('me-logout-all').onclick = logoutAll;
