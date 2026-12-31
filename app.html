@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.91';
+    var FC_BUILD = 'rev.92';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -1771,6 +1771,55 @@
     let randomTeamCount = 2;
     let randomMode = 'position';   // 'random' | 'position' | 'power'
     let randomBusy = false;
+    let randomLoadedAt = 0;
+    // 랜덤팀이 배정돼 있으면 홈·승률·전술은 랜덤팀(A/B/C) 기준으로 본다.
+    // 배정 뒤 참석으로 바꾼 회원·게스트는 팀이 없어 전체에서만 보이고,
+    // 동반 인원은 본인(호스트)의 랜덤팀을 따른다.
+    function fcRandomActive() {
+      return !!(randomData && Array.isArray(randomData.teams) && randomData.teams.length >= 2);
+    }
+    function fcRandomTeamOf(p) {
+      if (!fcRandomActive() || !p) return '';
+      for (let i = 0; i < randomData.teams.length; i++) {
+        const team = randomData.teams[i] || [];
+        for (const q of team) {
+          if (p.memberId && Number(q.memberId) === Number(p.memberId)) return String(i + 1);
+          if (!p.memberId && q.name && p.name && String(q.name) === String(p.name)) return String(i + 1);
+        }
+      }
+      if (p.isCompanion) {
+        // 배정 뒤 늘어난 동반 인원도 본인과 같은 팀
+        return fcRandomTeamOf({ memberId: p.hostMemberId || p.hostId || 0, name: p.host || '' });
+      }
+      return '';
+    }
+    function fcEffTeam(p) {
+      if (fcRandomActive()) return fcRandomTeamOf(p);
+      return String((p && p.team) || '');
+    }
+    function fcMyEffTeam() {
+      if (!currentUser) return '';
+      if (fcRandomActive()) {
+        const t = fcRandomTeamOf({ memberId: currentUser.memberId || 0, name: currentUser.name || '' });
+        return randomData.teams.length === 2 ? t : '';
+      }
+      const t = String(currentUser.team || '');
+      return (t === '1' || t === '2') ? t : '';
+    }
+    function fcTeamLabel(t) {
+      const n = Number(t);
+      if (!n) return '';
+      return fcRandomActive() ? (['A', 'B', 'C'][n - 1] || n) + '팀' : n + '팀';
+    }
+    function fcRandomChanged() {
+      try { updateFormationTabs(); } catch (e) {}
+      try { if (window.fcMatchCardRepaint) window.fcMatchCardRepaint(); } catch (e) {}
+      try {
+        if (typeof currentView !== 'undefined' && currentView.indexOf('formation-') === 0) {
+          setupFormationBoard(currentFormationTeam);
+        }
+      } catch (e) {}
+    }
 
     // 건의하기 상태
     let suggestions = [];
@@ -2276,7 +2325,7 @@
       if (!currentUser) return false;
       if (String(team) === 'U') return unionActive();
       if (currentUser.isAdmin) return true;           // 회장/운영진은 두 팀 모두 확인 가능
-      return String(currentUser.team) === String(team);
+      return fcMyEffTeam() === String(team);
     }
 
     function updateFormationTabs() {
@@ -2602,6 +2651,7 @@
           
           updateSummary();
           renderPlayers();
+          loadRandomTeams();
           loadGameInfo();
           loadNotice();
           if (isAdminUser()) loadSignupCount();
@@ -5700,16 +5750,21 @@
     /* ====================================================
        랜덤 팀 배정 (결과는 서버에 저장되어 모두에게 동일하게 보임)
        ==================================================== */
-    function loadRandomTeams() {
+    function loadRandomTeams(force) {
+      if (!currentUser || !currentUser.token) return;
+      if (!force && Date.now() - randomLoadedAt < 55000) return;
+      randomLoadedAt = Date.now();
       google.script.run
         .withSuccessHandler(function(res) {
+          const before = JSON.stringify(randomData);
           randomData = (res && res.exists) ? res : null;
           renderRandom();
+          if (JSON.stringify(randomData) !== before) fcRandomChanged();
         })
         .withFailureHandler(function() {
-          showToast('랜덤 팀 정보를 불러오지 못했습니다.', true);
+          if (currentView === 'random') showToast('랜덤 팀 정보를 불러오지 못했습니다.', true);
         })
-        .getRandomTeams(currentUser ? currentUser.token : '');
+        .getRandomTeams(currentUser.token);
     }
 
     function setRandomCount(n) {
@@ -5831,7 +5886,9 @@
             randomBusy = false;
             setRandomButtons(false);
             randomData = res;
+            randomLoadedAt = Date.now();
             renderRandom();
+            fcRandomChanged();
             showToast('팀 배정 완료');
           })
           .withFailureHandler(function(err) {
@@ -5857,7 +5914,9 @@
             randomBusy = false;
             setRandomButtons(false);
             randomData = null;
+            randomLoadedAt = Date.now();
             renderRandom();
+            fcRandomChanged();
             showToast('초기화되었습니다.');
           })
           .withFailureHandler(function(err) {
@@ -6022,13 +6081,13 @@
         teamBadge.textContent = '연합 전술' + (gameInfo && gameInfo.opponent ? ' · vs ' + gameInfo.opponent : '');
       } else if (teamNum === '1') {
         teamBadge.className = "px-2.5 py-1 rounded-md text-xs font-extrabold text-white bg-pink-500 shadow-sm";
-        teamBadge.textContent = "1팀 전술";
+        teamBadge.textContent = fcTeamLabel('1') + " 전술";
       } else {
         teamBadge.className = "px-2.5 py-1 rounded-md text-xs font-extrabold text-white bg-cyan-600 shadow-sm";
-        teamBadge.textContent = "2팀 전술";
+        teamBadge.textContent = fcTeamLabel('2') + " 전술";
       }
 
-      const teamAttends = players.filter(p => (union ? !p.isGuest : p.team === teamNum) && p.status === '참석');
+      const teamAttends = players.filter(p => (union ? !p.isGuest : fcEffTeam(p) === teamNum) && p.status === '참석');
       document.getElementById('formation-attend-count').textContent = teamAttends.length;
       document.getElementById('formation-select').value = fPreset();
 
@@ -6426,7 +6485,7 @@
       const benchEl = document.getElementById('bench-list');
       benchEl.innerHTML = '';
 
-      const attendPlayers = players.filter(p => (currentFormationTeam === 'U' ? !p.isGuest : p.team === currentFormationTeam) && p.status === '참석');
+      const attendPlayers = players.filter(p => (currentFormationTeam === 'U' ? !p.isGuest : fcEffTeam(p) === currentFormationTeam) && p.status === '참석');
       const fs = fSlots(), fids = fSlotIds();
       const assignedKeys = Object.keys(fs).filter(k => k.indexOf('_o_') !== 0)
         .map(k => fids[k] ? String(Number(fids[k])) : fs[k]);
@@ -6435,7 +6494,7 @@
 
       // 아직 참석을 정하지 않은 팀원 (미정·미투표). 배치는 되지만 경기장에서 회색으로 보임
       const undecided = players.filter(p => !p.isGuest && !p.isCompanion &&
-        (currentFormationTeam === 'U' || p.team === currentFormationTeam) && (p.status === '미정' || p.status === '미투표'))
+        (currentFormationTeam === 'U' || fcEffTeam(p) === currentFormationTeam) && (p.status === '미정' || p.status === '미투표'))
         .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 
       // 그룹별로 한 줄에 4명씩: 참여 / 미정 / 미투표
@@ -6445,7 +6504,7 @@
         { key: 'nov', label: '미투표', icon: 'fa-circle-minus text-gray-400', list: undecided.filter(p => p.status === '미투표'), und: true },
         // 불참: 보기만 (취소선, 선택 안 됨). 기본은 접힘
         { key: 'abs', label: '불참', icon: 'fa-circle-xmark text-rose-400', list: players.filter(p => !p.isGuest && !p.isCompanion &&
-            (currentFormationTeam === 'U' || p.team === currentFormationTeam) && p.status === '불참').sort((a, b) => a.name.localeCompare(b.name, 'ko')), und: true, off: true }
+            (currentFormationTeam === 'U' || fcEffTeam(p) === currentFormationTeam) && p.status === '불참').sort((a, b) => a.name.localeCompare(b.name, 'ko')), und: true, off: true }
       ];
       let fold = {};
       try { fold = JSON.parse(localStorage.getItem('fc_bench_fold') || '{}') || {}; } catch (e) { fold = {}; }
@@ -10801,7 +10860,7 @@
     canViewFormation = function (team) {
       if (!currentUser) return false;
       if (String(team) === 'U') return unionActive();
-      return String(currentUser.team) === String(team);
+      return fcMyEffTeam() === String(team);
     };
 
     // ===== 아이폰(사파리) 자동 로그인 유지: 껍데기 페이지에 로그인 정보 보관 (맨 끝에 붙여넣기) =====
@@ -19726,6 +19785,17 @@
         '#fc-match-card .fc-mc-att-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-content:flex-start;}',
         '#fc-match-card .fc-mc-chip{display:inline-flex;align-items:center;gap:4px;min-height:32px;background:#f4f4f5;border:1px solid #e4e4e7;border-radius:999px;padding:6px 10px;font-size:12px;color:#3f3f46;}',
         '#fc-match-card .fc-mc-chip.fc-mc-chip-hidden{display:none!important;}',
+        '#fc-match-card .fc-mc-random-badge{display:inline-block;padding:1px 7px;border-radius:999px;background:#ede9fe;color:#6d28d9;font-size:11px;font-weight:900;vertical-align:2px;}',
+        '#fc-match-card .fc-mc-random-reset{flex:none;border:1px solid #ddd6fe;background:#f5f3ff;color:#6d28d9;border-radius:999px;padding:5px 10px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;-webkit-tap-highlight-color:transparent;}',
+        '#fc-match-card .fc-mc-att-teams.fc-mc-random button[data-mc-att-team="1"]{background:#f5f3ff;border-color:#ddd6fe;color:#5b21b6;}',
+        '#fc-match-card .fc-mc-att-teams.fc-mc-random button[data-mc-att-team="2"]{background:#ecfdf5;border-color:#a7f3d0;color:#065f46;}',
+        '#fc-match-card .fc-mc-att-teams.fc-mc-random button[data-mc-att-team="3"]{background:#fff7ed;border-color:#fed7aa;color:#9a3412;}',
+        '#fc-match-card .fc-mc-att-teams.fc-mc-random button[data-mc-att-team="1"].on{background:#ddd6fe;border-color:#8b5cf6;color:#4c1d95;}',
+        '#fc-match-card .fc-mc-att-teams.fc-mc-random button[data-mc-att-team="2"].on{background:#a7f3d0;border-color:#10b981;color:#064e3b;}',
+        '#fc-match-card .fc-mc-att-teams.fc-mc-random button[data-mc-att-team="3"].on{background:#fed7aa;border-color:#f97316;color:#7c2d12;}',
+        '#fc-match-card .fc-mc-chip.rt1{background:#ede9fe;border-color:#c4b5fd;color:#5b21b6;}',
+        '#fc-match-card .fc-mc-chip.rt2{background:#d1fae5;border-color:#6ee7b7;color:#065f46;}',
+        '#fc-match-card .fc-mc-chip.rt3{background:#ffedd5;border-color:#fdba74;color:#7c2d12;}',
         '#fc-match-card .fc-mc-chip.t1{background:#ffedd5;border-color:#fdba74;color:#7c2d12;}',
         '#fc-match-card .fc-mc-chip.t2{background:#e0f2fe;border-color:#7dd3fc;color:#075985;}',
         '#fc-match-card .fc-mc-chip.me{background:#fff;border:2px solid #27272a;color:#111;font-weight:900;box-shadow:0 1px 4px rgba(0,0,0,.12);}',
@@ -19891,8 +19961,7 @@
       }
 
       function myTeam() {
-        var t = currentUser && String(currentUser.team || '');
-        return (t === '1' || t === '2') ? t : '';
+        return (typeof fcMyEffTeam === 'function') ? fcMyEffTeam() : '';
       }
       function seatFromLocal() {
         // 서버 요약이 없을 때: 이미 불러온 배치나 기기 보관본에서 내 자리 찾기 (새 요청 없음)
@@ -20043,6 +20112,7 @@
               }
               if (currentUser.status !== '참석') compDraft = null;
               if (typeof saveUser === 'function') saveUser();
+              if (typeof loadRandomTeams === 'function') loadRandomTeams();
               if (typeof updateSummary === 'function') updateSummary();
               if (typeof renderPlayers === 'function') renderPlayers();
               if (typeof saveFastCache === 'function') saveFastCache();
@@ -20056,7 +20126,8 @@
               try {
                 if (typeof currentView !== 'undefined' && currentView.indexOf('formation-') === 0) {
                   var teamAttends = players.filter(function (p) {
-                    return (currentFormationTeam === 'U' ? !p.isGuest : p.team === currentFormationTeam) &&
+                    return (currentFormationTeam === 'U' ? !p.isGuest :
+                      (typeof fcEffTeam === 'function' ? fcEffTeam(p) : p.team) === currentFormationTeam) &&
                       p.status === '참석';
                   });
                   var fc = document.getElementById('formation-attend-count');
@@ -20089,10 +20160,12 @@
       // 승리 확률: 참석자 선수 지표·포지션 종합 점수 평균 차이와 최근 전적·인원 차이로 계산 (스탯 안 씀)
       function winProbHtml(attAll) {
         try {
+          if (typeof fcRandomActive === 'function' && fcRandomActive() &&
+              randomData.teams.length !== 2) return '';
           var att = attAll.filter(function (p) { return p.status === '참석'; });
           var mem = { '1': [], '2': [] }, extra = { '1': 0, '2': 0 };
           att.forEach(function (p) {
-            var t = String(p.team || '');
+            var t = (typeof fcEffTeam === 'function') ? fcEffTeam(p) : String(p.team || '');
             if (t !== '1' && t !== '2') return;
             if (p.isGuest || p.isCompanion) extra[t]++;
             else if (Number(p.memberId)) mem[t].push(Number(p.memberId));
@@ -20165,7 +20238,7 @@
             ? Math.max(-0.8, Math.min(0.8, (teamScoreAvg('1') - teamScoreAvg('2')) * 0.06)) : 0;
           var base = formN ? Math.max(1.5, Math.min(7, goalsSum / formN / 2)) : 4;
           // 최근 전적·인원 차이는 약하게 반영
-          var formAdj = formN ? Math.max(-0.3, Math.min(0.3, (form['1'] - form['2']) / formN * 0.1)) : 0;
+          var formAdj = (formN && !(typeof fcRandomActive === 'function' && fcRandomActive())) ? Math.max(-0.3, Math.min(0.3, (form['1'] - form['2']) / formN * 0.1)) : 0;
           var headAdj = (mem['1'].length - mem['2'].length) * 0.15 + (extra['1'] - extra['2']) * 0.05;
           var lam1 = Math.max(0.3, base + scoreAdj + formAdj + headAdj);
           var lam2 = Math.max(0.3, base - scoreAdj - formAdj - headAdj);
@@ -20184,10 +20257,10 @@
           var w1 = Math.round(p1 / tot * 100), w2 = Math.round(p2 / tot * 100);
           var wd = Math.max(0, 100 - w1 - w2);
           return head +
-            '<div class="fc-mc-winprob-bar" role="img" aria-label="승리 확률 1팀 ' + w1 + '%, 무승부 ' + wd + '%, 2팀 ' + w2 + '%">' +
-            '<span class="fc-mc-winprob-t1" style="width:' + w1 + '%">1팀 ' + w1 + '%</span>' +
+            '<div class="fc-mc-winprob-bar" role="img" aria-label="승리 확률 ' + fcTeamLabel('1') + ' ' + w1 + '%, 무승부 ' + wd + '%, ' + fcTeamLabel('2') + ' ' + w2 + '%">' +
+            '<span class="fc-mc-winprob-t1" style="width:' + w1 + '%">' + fcTeamLabel('1') + ' ' + w1 + '%</span>' +
             '<span class="fc-mc-winprob-draw" style="width:' + wd + '%">무 ' + wd + '%</span>' +
-            '<span class="fc-mc-winprob-t2" style="width:' + w2 + '%">2팀 ' + w2 + '%</span>' +
+            '<span class="fc-mc-winprob-t2" style="width:' + w2 + '%">' + fcTeamLabel('2') + ' ' + w2 + '%</span>' +
             '</div></div>';
         } catch (e) { return ''; }
       }
@@ -20397,7 +20470,7 @@
         var seat = (brief && brief.seat) || seatFromLocal();
         var cp = brief && brief.carpool;
         var seatTeam = myTeam() || (seat && seat.team) || '';
-        var seatTitle = seatTeam === 'U' ? '연합 전술' : seatTeam ? seatTeam + '팀 전술' : '우리 팀 전술';
+        var seatTitle = seatTeam === 'U' ? '연합 전술' : seatTeam ? fcTeamLabel(seatTeam) + ' 전술' : '우리 팀 전술';
         var seatTeamCls = String(seatTeam) === '1' ? ' team-1' : String(seatTeam) === '2' ? ' team-2' : '';
         var seatMain = seat ? (detailPos(seat) + (seat.sub ? ' 예비' : '')) : '아직 배치 없음';
         var seatSub = seat ? (seat.preset || '포메이션 미정') : '전술에서 확인해 보세요';
@@ -20474,17 +20547,24 @@
         var attHtml = '';
         if (hasGame && typeof players !== 'undefined' && players && players.length) {
           var attKeys = ['참석', '불참', '미정', '미투표'];
-          if (['전체', '1', '2'].indexOf(attTeam) < 0) attTeam = '전체';
+          var attRandom = (typeof fcRandomActive === 'function' && fcRandomActive());
+          var attTeamList = attRandom
+            ? randomData.teams.map(function (_, i) { return String(i + 1); })
+            : ['1', '2'];
+          if (['전체'].concat(attTeamList).indexOf(attTeam) < 0) attTeam = '전체';
+          var effT = function (p) {
+            return (typeof fcEffTeam === 'function') ? fcEffTeam(p) : String(p.team || '');
+          };
           var attAll = players.filter(function (p) { return attKeys.indexOf(p.status) >= 0; });
           var attPool = attTeam === '전체' ? attAll
-            : attAll.filter(function (p) { return String(p.team || '') === attTeam; });
+            : attAll.filter(function (p) { return effT(p) === attTeam; });
           var attTeamCount = function (t) {
             return t === '전체' ? attAll.length
-              : attAll.filter(function (p) { return String(p.team || '') === t; }).length;
+              : attAll.filter(function (p) { return effT(p) === t; }).length;
           };
           var attTeamAttend = function (t) {
             return attAll.filter(function (p) {
-              return p.status === '참석' && (t === '전체' || String(p.team || '') === t);
+              return p.status === '참석' && (t === '전체' || effT(p) === t);
             }).length;
           };
           var attGroups = {};
@@ -20500,8 +20580,10 @@
               var compNo = p.isCompanion ? (String(p.name).match(/동반(\d+)\s*$/) || [])[1] || '1' : '';
               var kind = p.isCompanion ? '<span class="fc-mc-kind">동반' + compNo + '</span>'
                 : p.isGuest ? '<span class="fc-mc-kind">게스트</span>' : '';
-              var teamCls = (String(p.team || '') === '1' || String(p.team || '') === '2') ? ' t' + p.team : '';
-              var teamTitle = teamCls ? ' title="' + p.team + '팀"' : '';
+              var pTeam = effT(p);
+              var teamCls = (['1', '2', '3'].indexOf(pTeam) >= 0)
+                ? ' ' + (attRandom ? 'rt' : 't') + pTeam : '';
+              var teamTitle = teamCls ? ' title="' + fcTeamLabel(pTeam) + '"' : '';
               var chipInner = esc(p.isCompanion ? String(p.name).replace(/\s*동반\d*$/, '') : p.name) + kind +
                 (mine ? '<span class="fc-mc-me-tag">나</span>' : '');
               // 게스트(운영진)·동반 인원(운영진/본인)은 눌러서 팀 변경·삭제 팝업
@@ -20532,12 +20614,16 @@
                   '</div>';
               }
             }
-            if (attTeam !== '전체' && attAll.some(function (p) { return p.isGuest && !p.isCompanion && !p.team; })) {
+            if (attTeam !== '전체' && attAll.some(function (p) { return p.isGuest && !p.isCompanion && !effT(p); })) {
               extraNote += '<p class="fc-mc-note">팀이 정해지지 않은 게스트는 전체에서 보여요.</p>';
             }
             attHtml =
-              '<div class="fc-mc-att-teams" role="tablist" aria-label="팀별 보기">' +
-                [['전체', '전체'], ['1', '1팀'], ['2', '2팀']].map(function (t) {
+              '<div class="fc-mc-att-teams' + (attRandom ? ' fc-mc-random' : '') +
+                '" style="grid-template-columns:repeat(' + (attTeamList.length + 1) + ',1fr)"' +
+                ' role="tablist" aria-label="팀별 보기">' +
+                [['전체', '전체']].concat(attTeamList.map(function (t) {
+                  return [t, fcTeamLabel(t)];
+                })).map(function (t) {
                   return '<button type="button" role="tab" data-mc-att-team="' + t[0] + '"' +
                     ' aria-selected="' + (t[0] === attTeam ? 'true' : 'false') + '"' +
                     ' class="' + (t[0] === attTeam ? 'on' : '') + '"><span>' + t[1] + '</span>' +
@@ -20571,7 +20657,15 @@
             (status === '휴면' ? '<p class="fc-mc-note">휴면 회원이라 참석을 고르면 휴면이 풀려요.</p>' : '') +
             (open ? '' : '<p class="fc-mc-note">경기 일정이 없어요.</p>') +
           '</div>' +
-          (attHtml ? '<div class="fc-mc-vote-status"><div class="fc-mc-vote-status-head"><p class="fc-mc-vote-status-title">참석 현황</p></div>' + attHtml + '</div>' : '') +
+          (attHtml ? '<div class="fc-mc-vote-status"><div class="fc-mc-vote-status-head">' +
+            '<p class="fc-mc-vote-status-title">참석 현황' +
+            ((typeof fcRandomActive === 'function' && fcRandomActive())
+              ? ' <span class="fc-mc-random-badge">랜덤팀</span>' : '') + '</p>' +
+            ((typeof fcRandomActive === 'function' && fcRandomActive() &&
+              typeof isAdminUser === 'function' && isAdminUser())
+              ? '<button type="button" class="fc-mc-random-reset" data-mc-random-reset>원래 팀으로</button>'
+              : '') +
+            '</div>' + attHtml + '</div>' : '') +
           '</div>' +
           '<div class="fc-mc-grid">' +
             '<button type="button" class="fc-mc-tile' + seatTeamCls + '" data-mc-go="tactic"><span class="fc-mc-tile-head"><small>' + esc(seatTitle) + '</small></span><b>' + esc(seatMain) + '</b><span>' + esc(seatSub) + '</span></button>' +
@@ -20582,6 +20676,27 @@
       }
 
       document.addEventListener('click', function (e) {
+        var randomResetBtn = e.target.closest ? e.target.closest('[data-mc-random-reset]') : null;
+        if (randomResetBtn) {
+          if (typeof isAdminUser !== 'function' || !isAdminUser()) return;
+          askConfirm('랜덤팀을 지우고 원래 1팀·2팀으로 돌릴까요?', function () {
+            google.script.run
+              .withSuccessHandler(function () {
+                randomData = null;
+                randomLoadedAt = Date.now();
+                if (typeof renderRandom === 'function') renderRandom();
+                if (typeof fcRandomChanged === 'function') fcRandomChanged();
+                try { paint(); } catch (err) {}
+                showToast('원래 팀으로 돌렸어요.');
+              })
+              .withFailureHandler(function (err) {
+                if (typeof handleAuthError === 'function' && handleAuthError(err)) return;
+                showToast('돌리지 못했어요.', true);
+              })
+              .adminResetRandomTeams(currentUser.token);
+          }, true);
+          return;
+        }
         var recordBtn = e.target.closest ? e.target.closest('[data-mc-record]') : null;
         if (recordBtn) {
           if (typeof isAdminUser !== 'function' || !isAdminUser()) return;
@@ -20902,6 +21017,7 @@
         var shown = 0;
         chips.querySelectorAll('button[data-team]').forEach(function (b) {
           var t = b.getAttribute('data-team');
+          if (t !== 'U' && typeof fcTeamLabel === 'function') b.textContent = fcTeamLabel(t) + ' 전술';
           var ok = (typeof canViewFormation === 'function') && canViewFormation(t);
           b.classList.toggle('hidden', !ok);
           if (ok) shown++;
