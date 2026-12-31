@@ -1,9 +1,17 @@
-﻿// 서비스워커: 앱 설치 조건 + 푸시 알림 수신 (캐시 없음, 항상 최신 화면)
+// 서비스워커: 앱 설치 조건 + 푸시 알림 수신 (캐시 없음, 항상 최신 화면)
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 // 다른 앱에서 공유로 들어온 사진·글 받기: 잠깐 보관해 두고 앱 화면으로 넘김 (서버로 보내지 않음)
 self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
+  // 껍데기·안쪽 화면·스크립트는 보관본(max-age 600초)을 거치지 않고 항상 새로 받는다.
+  // 그래야 배포 뒤 앱을 다시 열면 바로 새 판이 보인다. 실패하면 보관본으로 돌아간다.
+  if (e.request.method === 'GET' && url.origin === self.location.origin &&
+      (e.request.mode === 'navigate' || /\/(index\.html|app\.html|push\.js|push-config\.js|manifest\.webmanifest)$/.test(url.pathname) || /\/$/.test(url.pathname))) {
+    e.respondWith(fetch(e.request.url, { cache: 'no-store', credentials: 'same-origin' })
+      .catch(function () { return fetch(e.request); }));
+    return;
+  }
   if (e.request.method === 'POST' && url.pathname.slice(-13) === '/share-target') {
     e.respondWith((async function () {
       try {

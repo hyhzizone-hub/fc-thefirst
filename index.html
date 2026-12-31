@@ -81,12 +81,12 @@
     </svg>
     <div class="loading-text">불러오는 중…</div>
   </div>
-  <iframe id="app" title="FC 더퍼스트" allow="clipboard-read; clipboard-write" src="app.html?v=2026123134"></iframe>
+  <iframe id="app" title="FC 더퍼스트" allow="clipboard-read; clipboard-write" src="app.html?v=2026123135"></iframe>
   <script src="push-config.js"></script>
 <script src="push.js?v=2026123118"></script>
   <script>
     // 안쪽 화면은 같은 주소의 app.html이다. EXEC_URL은 되돌리기용으로 남긴다.
-    var APP_HTML = 'app.html?v=2026123134';
+    var APP_HTML = 'app.html?v=2026123135';
     var EXEC_URL = 'https://script.google.com/macros/s/AKfycbyGIQwgXA1Dnz11eHOn8uYPS0RAUspGAhyhsGvNR3q-tWx4ulg0I6Uh1jVUSjvTNI4u4A/exec';
 
     var f = document.getElementById('app');
@@ -130,6 +130,33 @@
     // 안쪽 화면 불러오기가 끝났다는 것만으로는 거두지 않음: 준비 신호를 받은 뒤에만 거둠
     // 신호가 끝내 안 와도 시작 화면에 갇히지 않게 늦어도 20초 뒤에는 거둠
     splashTimer = setTimeout(hideSplash, 20000);
+    // 배포 반영이 늦지 않게: 껍데기는 휴대전화에 최대 10분 보관돼 옛 안쪽 화면을 가리킬 수 있다.
+    // 열 때와 앱으로 돌아올 때 최신 껍데기의 판 번호만 보관본 없이 확인해, 새 판이면 안쪽 화면만 바로 바꾼다.
+    var fcVerAt = 0, fcVerBusy = false;
+    function fcCheckVersion() {
+      if (fcVerBusy || document.visibilityState === 'hidden' || !window.fetch) return;
+      var now = Date.now();
+      if (now - fcVerAt < 15000) return;
+      fcVerAt = now; fcVerBusy = true;
+      fetch(location.pathname + '?vcheck=' + now, { cache: 'no-store' })
+        .then(function (r) { return r.text(); })
+        .then(function (t) {
+          var m = t.match(/app\.html\?v=([0-9]+)/);
+          if (!m) return;
+          var latest = 'app.html?v=' + m[1];
+          if (latest !== APP_HTML) {
+            APP_HTML = latest;
+            showSplash(true, true);
+            f.src = latest;
+          }
+        })
+        .catch(function () {})
+        .then(function () { fcVerBusy = false; });
+    }
+    fcCheckVersion();
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') fcCheckVersion(); });
+    window.addEventListener('focus', fcCheckVersion);
+    window.addEventListener('pageshow', fcCheckVersion);
     if (/[?&]shared=1/.test(location.search)) {
       try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
     }
@@ -156,7 +183,7 @@
     window.addEventListener('orientationchange', function () { setTimeout(fitApp, 300); });
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) { try { r.update(); } catch (e) {} }).catch(function () {});
       // 이 화면이 '앱(홈 화면 설치본)'인지 크롬 탭인지 서비스워커에 알려 줌 (알림을 누를 때 앱 쪽을 고르려고)
       var tellMode = function () {
         var app = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
