@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.103';
+    var FC_BUILD = 'rev.104';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -2202,16 +2202,29 @@
       return String((err && err.message) || fallback || '실패했어요.').replace(/^Error:\s*/, '');
     }
 
+    // 시즌 선택지 (2026 ~ 올해): 통계·내 기록·선수 카드에서 같이 쓴다.
+    function fcSeasonOptionsHtml(sel) {
+      const lastYear = Math.max(2026, new Date().getFullYear());
+      let html = '';
+      for (let y = lastYear; y >= 2026; y--) {
+        html += `<option value="${y}" ${String(y) === String(sel) ? 'selected' : ''}>${y} 시즌</option>`;
+      }
+      return html;
+    }
+    window.fcSeasonOptionsHtml = fcSeasonOptionsHtml;
+    // 시즌을 바꿔 명단 자료(출석 수 등)가 새로 오면 열어 둔 화면을 다시 그린다.
+    window.__fcPlayersListeners = window.__fcPlayersListeners || [];
+    function fcNotifyPlayersUpdated() {
+      (window.__fcPlayersListeners || []).forEach(function (fn) {
+        try { fn(); } catch (e) {}
+      });
+    }
+
     // 통계 연도 목록 (2026 ~ 올해) 및 기본 선택 연도
     function initYearOptions() {
       const thisYear = new Date().getFullYear();
       selectedYear = String(thisYear >= 2027 ? thisYear : 2026);
-      const lastYear = Math.max(2026, thisYear);
-      let html = '';
-      for (let y = lastYear; y >= 2026; y--) {
-        html += `<option value="${y}" ${String(y) === selectedYear ? 'selected' : ''}>${y} 시즌</option>`;
-      }
-      document.getElementById('select-year').innerHTML = html;
+      document.getElementById('select-year').innerHTML = fcSeasonOptionsHtml(selectedYear);
     }
 
     window.onload = function() {
@@ -2291,7 +2304,11 @@
     });
 
     function changeYear(yr) {
-      selectedYear = yr;
+      selectedYear = String(yr);
+      ['select-year', 'me-year', 'pc-year'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.value = selectedYear;
+      });
       recordStats = null;
       loadData();
       if (statsSub === 'team') renderTeamStats();
@@ -2651,6 +2668,7 @@
           
           updateSummary();
           renderPlayers();
+          fcNotifyPlayersUpdated();
           loadRandomTeams();
           loadGameInfo();
           loadNotice();
@@ -11589,12 +11607,14 @@
     p.className = 'hidden fixed inset-0 z-[60] bg-gray-100 overflow-y-auto';
     p.innerHTML =
       '<div class="sticky top-0 z-10 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between" style="padding-top:max(12px,env(safe-area-inset-top))">' +
-        '<button type="button" id="me-close" class="text-sm font-bold text-gray-600"><i class="fa-solid fa-chevron-left mr-1"></i>닫기</button>' +
-        '<span class="text-sm font-extrabold text-gray-900">내 기록</span>' +
-        '<button type="button" id="me-share" class="text-xs font-bold text-red-600"><i class="fa-solid fa-share-nodes mr-1"></i>공유</button>' +
+        '<button type="button" id="me-close" class="text-sm font-bold text-gray-600 shrink-0"><i class="fa-solid fa-chevron-left mr-1"></i>닫기</button>' +
+        '<span class="text-sm font-extrabold text-gray-900 shrink-0">내 기록</span>' +
+        '<select id="me-year" onchange="meChangeYear(this.value)" aria-label="시즌 선택" class="text-xs font-bold bg-gray-50 border border-gray-300 rounded-lg px-2 py-1.5 focus:outline-none shrink-0"></select>' +
+        '<button type="button" id="me-share" class="text-xs font-bold text-red-600 shrink-0"><i class="fa-solid fa-share-nodes mr-1"></i>공유</button>' +
       '</div>' +
       '<div id="me-body" class="max-w-md mx-auto p-4 space-y-3 pb-16"></div>';
     document.body.appendChild(p);
+    $('me-year').innerHTML = window.fcSeasonOptionsHtml(selectedYear);
     $('me-close').onclick = closeMePage;
     $('me-share').onclick = shareText;
     return p;
@@ -11602,13 +11622,14 @@
   function openMePage() {
     if (!currentUser) { showToast('로그인 후 이용할 수 있어요.', true); return; }
     var p = ensurePage();
+    $('me-year').innerHTML = window.fcSeasonOptionsHtml(selectedYear);
     p.classList.remove('hidden');
     p.scrollTop = 0;
     document.documentElement.style.overflow = 'hidden';
     // 마지막으로 본 내 기록을 먼저 보여주고, 최신 자료가 오면 바꿔 그림
     var c = meCacheGet();
-    if (c) { recordStats = c.rs; meMs = c.ms; render(); }
-    else if (recordStats && String(recordStats.year) === String(selectedYear) && meMs) render();
+    if (c) { recordStats = c.rs; meMs = c.ms; meMsYear = String(selectedYear); render(); }
+    else if (recordStats && String(recordStats.year) === String(selectedYear) && meMs && meMsYear === String(selectedYear)) render();
     else $('me-body').innerHTML = '<p class="text-center text-sm text-gray-400 py-16">불러오는 중...</p>';
     loadAll();
   }
@@ -11617,11 +11638,28 @@
     if (p) p.classList.add('hidden');
     document.documentElement.style.overflow = '';
   }
+  var meSeasonPending = false;
+  window.meChangeYear = function (v) {
+    if (String(v) === String(selectedYear)) return;
+    meSeasonPending = true;
+    changeYear(v);
+    var c = meCacheGet();
+    if (c) { recordStats = c.rs; meMs = c.ms; meMsYear = String(selectedYear); render(); }
+    else $('me-body').innerHTML = '<p class="text-center text-sm text-gray-400 py-16">불러오는 중...</p>';
+    loadAll();
+  };
+  (window.__fcPlayersListeners = window.__fcPlayersListeners || []).push(function () {
+    if (!meSeasonPending) return;
+    var p = $('me-page');
+    if (!p || p.classList.contains('hidden')) { meSeasonPending = false; return; }
+    if (recordStats && String(recordStats.year) === String(selectedYear) &&
+        meMsYear === String(selectedYear)) { meSeasonPending = false; render(); }
+  });
   window.closeMePage = closeMePage;   // 뒤로 가기 버튼에서 사용
   window.openMePage = function () { openMePage(); };   // 명단에서 내 카드를 누를 때
 
   /* ---------- 데이터 ---------- */
-  var meMs = null;
+  var meMs = null, meMsYear = '', loadQueued = false;
   function meKey() { return 'fc_me_v3_' + myKeyPart() + '_' + selectedYear; }
   function meCacheGet() {
     try { var c = JSON.parse(localStorage.getItem(meKey()) || 'null'); return (c && c.rs && c.ms) ? c : null; } catch (e) { return null; }
@@ -11630,13 +11668,13 @@
     try { localStorage.setItem(meKey(), JSON.stringify({ rs: recordStats, ms: meMs })); } catch (e) {}
   }
   function loadAll() {
-    if (busy) return;
+    if (busy) { loadQueued = true; return; }
     busy = true;
     var year = String(selectedYear);
     var lastSig = '';
     function paint() {
       if (year !== String(selectedYear)) return;
-      if (!(recordStats && String(recordStats.year) === year) || !meMs) return;
+      if (!(recordStats && String(recordStats.year) === year) || !meMs || meMsYear !== year) return;
       var sig = JSON.stringify([recordStats, meMs]);
       if (sig === lastSig) return;   // 같은 내용이면 다시 그리지 않음 (깜빡임 방지)
       lastSig = sig;
@@ -11646,12 +11684,24 @@
     }
     // 기록 통계는 저장본·최신본 두 번 올 수 있음 → 올 때마다 바뀐 경우만 다시 그림
     google.script.run
-      .withSuccessHandler(function (res) { if (res) recordStats = res; paint(); })
+      .withSuccessHandler(function (res) {
+        if (res && year === String(selectedYear)) recordStats = res;
+        paint();
+      })
       .withFailureHandler(function () {})
       .getRecordStats(year, currentUser ? currentUser.token : '');
     google.script.run
-      .withSuccessHandler(function (res) { busy = false; if (res && res.list) meMs = res.list; paint(); })
-      .withFailureHandler(function () { busy = false; if (!meMs) render(); })
+      .withSuccessHandler(function (res) {
+        busy = false;
+        if (res && res.list && year === String(selectedYear)) { meMs = res.list; meMsYear = year; }
+        paint();
+        if (loadQueued) { loadQueued = false; loadAll(); }
+      })
+      .withFailureHandler(function () {
+        busy = false;
+        if (!meMs && year === String(selectedYear)) render();
+        if (loadQueued) { loadQueued = false; loadAll(); }
+      })
       .getMatches(currentUser ? currentUser.token : '', year);
     // 2027년 1월까지 지표는 2026년 기록과 함께 계산한다.
     if (window.fcIndicatorData) {
@@ -15680,7 +15730,7 @@
     (function () {
       function $(id) { return document.getElementById(id); }
       function tok() { return (currentUser && currentUser.token) || ''; }
-      var ins = null, insYear = '', insBusy = false;
+      var ins = null, insYear = '', insBusy = false, insQueued = false;
       var bmap = null;             // 명단용 { defs, badges }
       var basis = 'year', showAll = false;
       var picking = false, pickDraft = [];   // 대표 배지(명단 표시) 고르기
@@ -15693,12 +15743,14 @@
       }
 
       function load(force) {
-        if (!tok() || insBusy) return;
+        if (!tok()) return;
+        if (insBusy) { if (insYear !== String(selectedYear)) insQueued = true; return; }
         if (!force && ins && insYear === String(selectedYear)) return;
+        var y = String(selectedYear);
         insBusy = true;
         google.script.run
           .withSuccessHandler(function (res) {
-            insBusy = false; ins = res; insYear = String(selectedYear);
+            insBusy = false; ins = res; insYear = y;
             if (res) {
               try { medalRegister(res.defs); } catch (e) {}
               var picks = (bmap && bmap.picks) || {};
@@ -15706,10 +15758,16 @@
               bmap = { defs: res.defs, badges: res.badges, picks: picks };
             }
             paint(); decorate(); paintMine(); paintHeroBadges();
+            try { if (window.__fcPcRepaint) window.__fcPcRepaint(); } catch (e) {}
+            if (insQueued || y !== String(selectedYear)) { insQueued = false; load(); }
           })
-          .withFailureHandler(function () { insBusy = false; })
-          .getInsights(tok(), selectedYear);
+          .withFailureHandler(function () {
+            insBusy = false;
+            if (insQueued) { insQueued = false; load(); }
+          })
+          .getInsights(tok(), y);
       }
+      window.__fcLoadInsights = function () { load(); };
 
       function card(inner, bg) { return '<div class="' + (bg || 'bg-white') + ' rounded-2xl shadow-sm border border-gray-100 p-4 space-y-3">' + inner + '</div>'; }
       function seg() {
@@ -19431,6 +19489,24 @@
         document.body.appendChild(m);
       }
       window.pcClose = function () { var m = $('pc-sheet'); if (m) m.classList.add('hidden'); document.documentElement.style.overflow = ''; };
+      var pcSeasonPending = false;
+      window.pcChangeYear = function (v) {
+        if (String(v) === String(selectedYear)) return;
+        pcSeasonPending = true;
+        changeYear(v);
+        if (window.__fcLoadInsights) window.__fcLoadInsights();
+        paint();
+        load(String(selectedYear));
+      };
+      window.__fcPcRepaint = function () {
+        var m = $('pc-sheet');
+        if (m && !m.classList.contains('hidden') && curName) paint();
+      };
+      (window.__fcPlayersListeners = window.__fcPlayersListeners || []).push(function () {
+        if (!pcSeasonPending) return;
+        pcSeasonPending = false;
+        window.__fcPcRepaint();
+      });
 
       function tile(v, l, tone) {
         return '<div class="bg-gray-50 rounded-xl py-2 text-center"><p class="text-lg font-extrabold ' + (tone || 'text-gray-900') + '">' + v + '</p><p class="text-[10px] text-gray-500">' + l + '</p></div>';
@@ -19459,7 +19535,10 @@
           '<a href="tel:' + esc(p.phone) + '" title="전화 걸기" aria-label="전화 걸기" class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-phone text-base"></i></a>' : '';
         var head = '<div class="bg-white rounded-2xl shadow-sm p-4">' +
           '<div class="flex items-start justify-between gap-2">' +
-            '<div class="min-w-0"><p class="text-[11px] font-bold text-gray-400">' + esc(year) + ' 시즌 선수 카드</p>' +
+            '<div class="min-w-0"><div class="flex items-center gap-1.5">' +
+            '<select id="pc-year" onchange="pcChangeYear(this.value)" aria-label="시즌 선택" class="text-[11px] font-bold bg-gray-50 border border-gray-300 rounded-lg px-1.5 py-1 focus:outline-none">' +
+            window.fcSeasonOptionsHtml(year) + '</select>' +
+            '<span class="text-[11px] font-bold text-gray-400">선수 카드</span></div>' +
             '<p class="text-xl font-extrabold text-gray-900 truncate">' + esc(p.nameLabel || name) + '</p>' +
             '<div class="flex items-center gap-1 mt-1 flex-wrap">' + teamTxt + (typeof posBadgeHtml === 'function' ? posBadgeHtml(p.position || '') : '') +
               (p.category && typeof categoryHtml === 'function' ? categoryHtml(p.category) : '') + '</div></div>' +
