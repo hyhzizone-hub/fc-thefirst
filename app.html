@@ -1563,7 +1563,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.87';
+    var FC_BUILD = 'rev.88';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -5029,7 +5029,7 @@
           <div class="grid grid-cols-2 gap-2">
             <div class="col-span-2 bg-blue-50 rounded-xl p-3 flex items-center justify-between">
               <div>
-                <p class="text-[11px] text-blue-700 font-semibold"><i class="fa-solid fa-calendar-check mr-1"></i>출석</p>
+                <p class="text-[11px] text-blue-700 font-semibold"><i class="fa-solid fa-calendar-check mr-1"></i>ATT</p>
                 <p class="text-xl font-extrabold text-blue-900 mt-0.5">${me.playedCount}회</p>
               </div>
               <div class="text-right">
@@ -5037,11 +5037,11 @@
                 <p class="text-[11px] text-blue-400">${me.totalGames}경기 중</p>
               </div>
             </div>
-            ${cell('<i class="fa-solid fa-futbol text-orange-500"></i>', '득점', ready ? `${v(g, 'year')}골` : '…', `통산 ${v(g, 'total')}${ready ? '골' : ''}`, 'bg-orange-50')}
-            ${cell('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', '도움', ready ? `${v(a, 'year')}도움` : '…', `통산 ${v(a, 'total')}${ready ? '도움' : ''}`, 'bg-sky-50')}
+            ${cell('<i class="fa-solid fa-futbol text-orange-500"></i>', 'GOAL', ready ? `${v(g, 'year')}골` : '…', `통산 ${v(g, 'total')}${ready ? '골' : ''}`, 'bg-orange-50')}
+            ${cell('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', 'AST', ready ? `${v(a, 'year')}도움` : '…', `통산 ${v(a, 'total')}${ready ? '도움' : ''}`, 'bg-sky-50')}
             ${cell('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', ready ? `${v(m, 'year')}회` : '…', `통산 ${v(m, 'total')}${ready ? '회' : ''}`, 'bg-violet-50')}
-            ${cell('<i class="fa-solid fa-hand text-emerald-600"></i>', '골키퍼', ready ? `${v(gk, 'year')}점` : '…', `통산 ${v(gk, 'total')}${ready ? '점' : ''}`, 'bg-emerald-50')}
-            ${cell('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', ready ? `${v(d, 'year')}점` : '…', `통산 ${v(d, 'total')}${ready ? '점' : ''}`, 'bg-rose-50')}
+            ${cell('<i class="fa-solid fa-hand text-emerald-600"></i>', 'GK P', ready ? `${v(gk, 'year')}점` : '…', `통산 ${v(gk, 'total')}${ready ? '점' : ''}`, 'bg-emerald-50')}
+            ${cell('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', 'COM', ready ? `${v(d, 'year')}점` : '…', `통산 ${v(d, 'total')}${ready ? '점' : ''}`, 'bg-rose-50')}
           </div>
         </div>`;
     }
@@ -11884,6 +11884,7 @@
     });
     var out = { need: need, lack: sm.length < 3 || pool.length < 5, byId: {}, detailById: detailById,
       involvedBy: involvedBy, cleanBy: cleanBy, defQBy: defQBy, concededBy: concededBy,
+      goalBy: goalBy, assistBy: assistBy,
       playedBy: playedBy, playedQBy: playedQBy };
     if (out.lack) return out;
     var goalRaw = [], assistRaw = [], concededRaw = [], cleanRaw = [],
@@ -12214,6 +12215,29 @@
       def: find(recordStats.defender), gka: find(recordStats.keeper)
     } : { goal: {}, assist: {}, mom: {}, dev: {}, def: {}, gka: {} };
 
+    var myMapId = myId || Number(me.memberId) || 0;
+    var myPQ = radarMaps ? (radarMaps.playedQBy[myMapId] || 0) : 0;
+    var myDQ = radarMaps ? (radarMaps.defQBy[myMapId] || 0) : 0;
+    function rateList(numBy, denBy, invert) {
+      var list = [], pool = [];
+      (players || []).forEach(function (p) {
+        if (p.isGuest || p.isCompanion || !Number(p.memberId)) return;
+        var id = Number(p.memberId), den = (denBy || {})[id] || 0;
+        if (!den) return;
+        pool.push(id);
+        var v = Math.round(((numBy || {})[id] || 0) / den * 10000) / 10000;
+        list.push({ memberId: id, year: invert ? -v : v });
+      });
+      return { list: list, pool: pool };
+    }
+    var apNumBy = {};
+    if (radarMaps) {
+      Object.keys(radarMaps.goalBy || {}).forEach(function (id) { apNumBy[id] = (apNumBy[id] || 0) + radarMaps.goalBy[id]; });
+      Object.keys(radarMaps.assistBy || {}).forEach(function (id) { apNumBy[id] = (apNumBy[id] || 0) + radarMaps.assistBy[id]; });
+    }
+    var apRates = rateList(apNumBy, radarMaps ? radarMaps.playedQBy : {}, false);
+    var gaRates = rateList(radarMaps ? radarMaps.concededBy : {}, radarMaps ? radarMaps.defQBy : {}, true);
+
     return {
       name: name, year: year, ready: ready, sm: sm, mine: mine, log: log,
       played: mine.length, seasonMatches: sm.length,
@@ -12232,10 +12256,10 @@
       hatRank: rankIn(byList(hatBy), 'year'),
       streakRank: rankIn(byList(bestBy), 'year'),
       rs: rs, radar: radar,
-      midInvolved: radarMaps ? (radarMaps.involvedBy[myId] || 0) : null,
-      midRank: radarMaps ? rankIn(byList(radarMaps.involvedBy), 'year') : null,
-      defClean: radarMaps ? (radarMaps.cleanBy[myId] || 0) : null,
-      defCleanRank: radarMaps ? rankIn(byList(radarMaps.cleanBy), 'year') : null,
+      apQ: radarMaps ? (myPQ ? Math.round(((radarMaps.goalBy[myMapId] || 0) + (radarMaps.assistBy[myMapId] || 0)) / myPQ * 100) / 100 : 0) : null,
+      apQRank: !radarMaps ? null : (myPQ ? rankIn(apRates.list, 'year', apRates.pool) : { below: true }),
+      gaQ: radarMaps ? (myDQ ? Math.round((radarMaps.concededBy[myMapId] || 0) / myDQ * 100) / 100 : 0) : null,
+      gaQRank: !radarMaps ? null : (myDQ ? rankIn(gaRates.list, 'year', gaRates.pool) : { below: true }),
       fromPartner: topPairs(fromPartner), toPartner: topPairs(toPartner)
     };
   }
@@ -12314,7 +12338,7 @@
         '<p class="text-sm font-bold text-red-200 mt-1">' + t[0] + ' ' + t[1] + '</p>' +
         '<div id="me-hero-badges" class="hidden"></div>' +
         '<div class="grid grid-cols-4 gap-2 mt-4 text-center">' +
-          hs('출전', d.played, d.attRank) + hs('골', d.goals, d.goalRank) + hs('도움', d.assists, d.assistRank) + hs('M.O.M', d.mom, d.momRank) +
+          hs('출전', d.played, d.attRank) + hs('GOAL', d.goals, d.goalRank) + hs('AST', d.assists, d.assistRank) + hs('M.O.M', d.mom, d.momRank) +
         '</div>' +
       '</div>';
 
@@ -12322,7 +12346,7 @@
     var attend =
       '<div class="bg-red-50 rounded-2xl shadow-sm p-4">' +
         '<div class="flex items-end justify-between">' +
-          '<div><p class="text-[11px] text-gray-500 font-semibold"><i class="fa-solid fa-calendar-check mr-1"></i>출석</p>' +
+          '<div><p class="text-[11px] text-gray-500 font-semibold"><i class="fa-solid fa-calendar-check mr-1"></i>ATT</p>' +
           '<p class="text-2xl font-extrabold text-gray-900">' + (d.me.playedCount || 0) + '<span class="text-sm font-bold text-gray-400"> / ' + (d.me.totalGames || 0) + '경기</span></p></div>' +
           '<div class="text-right"><p class="text-xl font-extrabold text-red-600">' + rate + '%</p>' +
           '<p class="text-xs font-extrabold text-gray-600">' + rankTxt(d.attRank) + '</p></div>' +
@@ -12332,13 +12356,13 @@
       '</div>';
 
     var tiles = '<div class="grid grid-cols-2 gap-2">' +
-      tile('<i class="fa-solid fa-futbol text-orange-500"></i>', '득점', d.goals + '골', d.goalRank, d.ready ? '통산 ' + (d.rs.goal.total || 0) + '골' : '', 'bg-orange-50') +
-      tile('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', '도움', d.assists + '도움', d.assistRank, d.ready ? '통산 ' + (d.rs.assist.total || 0) + '도움' : '', 'bg-sky-50') +
-      tile('<i class="fa-solid fa-link text-sky-500"></i>', '미드필더 · 득점 참여', d.midInvolved == null ? '-' : d.midInvolved + '회', d.midRank, '득점·도움으로 참여한 골', 'bg-sky-50') +
+      tile('<i class="fa-solid fa-futbol text-orange-500"></i>', 'GOAL', d.goals + '골', d.goalRank, d.ready ? '통산 ' + (d.rs.goal.total || 0) + '골' : '', 'bg-orange-50') +
+      tile('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', 'AST', d.assists + '도움', d.assistRank, d.ready ? '통산 ' + (d.rs.assist.total || 0) + '도움' : '', 'bg-sky-50') +
+      tile('<i class="fa-solid fa-chart-line text-sky-500"></i>', 'AP/Q', d.apQ == null ? '-' : d.apQ.toFixed(2), d.apQRank, '득점+도움 / 쿼터', 'bg-sky-50') +
       tile('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', d.mom + '회', d.momRank, d.ready ? '통산 ' + (d.rs.mom.total || 0) + '회' : '', 'bg-violet-50') +
-      tile('<i class="fa-solid fa-lock text-blue-600"></i>', '수비 · 무실점 쿼터', d.defClean == null ? '-' : d.defClean + '쿼터', d.defCleanRank, '참가 경기 기준', 'bg-blue-50') +
-      tile('<i class="fa-solid fa-hand text-emerald-600"></i>', '골키퍼', d.gkA + '점', d.gkaRank, d.ready ? '통산 ' + (d.rs.gka.total || 0) + '점' : '', 'bg-emerald-50') +
-      tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ) + '점', d.devRank, 'GK ' + (d.ready ? (d.rs.dev.gkYear || 0) : d.gkQ) + ' · 심판 ' + (d.ready ? (d.rs.dev.refYear || 0) : d.refQ) + ' · 카풀 ' + (d.ready ? (d.rs.dev.cpYear || 0) : 0), 'bg-rose-50') +
+      tile('<i class="fa-solid fa-lock text-blue-600"></i>', 'GA/Q', d.gaQ == null ? '-' : d.gaQ.toFixed(2), d.gaQRank, '실점 / 쿼터', 'bg-blue-50') +
+      tile('<i class="fa-solid fa-hand text-emerald-600"></i>', 'GK P', d.gkA + '점', d.gkaRank, d.ready ? '통산 ' + (d.rs.gka.total || 0) + '점' : '', 'bg-emerald-50') +
+      tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', 'COM', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ) + '점', d.devRank, 'GK ' + (d.ready ? (d.rs.dev.gkYear || 0) : d.gkQ) + ' · 심판 ' + (d.ready ? (d.rs.dev.refYear || 0) : d.refQ) + ' · 카풀 ' + (d.ready ? (d.rs.dev.cpYear || 0) : 0), 'bg-rose-50') +
       '</div>';
 
     var per = d.played ? Math.round((d.goals + d.assists) / d.played * 100) / 100 : 0;
@@ -19258,18 +19282,27 @@
         }) || {}).year : null;
         var decided = W + D + L;
 
+        var allPc = null, pcId = curId || (p && Number(p.memberId)) || 0;
+        try { if (typeof window.fcRadarAll === 'function') allPc = window.fcRadarAll(sm, rs || {}); } catch (e) { allPc = null; }
+        var pcPQ = allPc && pcId ? (allPc.playedQBy[pcId] || 0) : 0;
+        var pcDQ = allPc && pcId ? (allPc.defQBy[pcId] || 0) : 0;
+        var pcApQ = pcPQ ? (((allPc.goalBy[pcId] || 0) + (allPc.assistBy[pcId] || 0)) / pcPQ).toFixed(2) : '-';
+        var pcGaQ = pcDQ ? ((allPc.concededBy[pcId] || 0) / pcDQ).toFixed(2) : '-';
+
         var season = '<div class="bg-white rounded-2xl shadow-sm p-4 space-y-2">' +
           '<h4 class="text-sm font-bold text-gray-800"><i class="fa-solid fa-chart-simple text-red-500 mr-1.5"></i>이번 시즌</h4>' +
-          '<div class="grid grid-cols-4 gap-1">' +
-            tile((p.playedCount || 0) + '회', '출석') +
+          '<div class="grid grid-cols-3 gap-1">' +
+            tile((p.playedCount || 0) + '회', 'ATT') +
             tile(mine.length + '경기', '출전') +
-            tile(G, '득점', 'text-orange-600') +
-            tile(A, '도움', 'text-sky-600') +
+            tile(G, 'GOAL', 'text-orange-600') +
+            tile(A, 'AST', 'text-sky-600') +
+            tile(pcApQ, 'AP/Q', 'text-sky-600') +
             tile(MOM, 'M.O.M', 'text-violet-600') +
-            tile(GKA + '점', '골키퍼', 'text-emerald-600') +
-            tile(dev == null ? '-' : dev, '헌신') +
+            tile(pcGaQ, 'GA/Q', 'text-blue-600') +
+            tile(GKA + '점', 'GK P', 'text-emerald-600') +
+            tile(dev == null ? '-' : dev, 'COM') +
           '</div>' +
-          '<p class="text-[11px] text-gray-400">헌신: GK·심판·카풀 운전 합산 · GK ' + gk + '쿼터 · 심판 ' + ref + '쿼터</p>' +
+          '<p class="text-[11px] text-gray-400">COM: GK·심판·카풀 운전 합산 · GK ' + gk + '쿼터 · 심판 ' + ref + '쿼터</p>' +
         '</div>';
 
         var team = '<div class="bg-white rounded-2xl shadow-sm p-4">' +
@@ -19328,9 +19361,7 @@
 
         var radarHtml = '';
         try {
-          if (typeof window.fcRadarAll === 'function' && typeof window.fcRadarHtml === 'function') {
-            var allPc = window.fcRadarAll(sm, rs || {});
-            var pcId = curId || (p && Number(p.memberId)) || 0;
+          if (allPc && typeof window.fcRadarHtml === 'function') {
             var pcScores = pcId ? allPc.byId[pcId] : null;
             radarHtml = window.fcRadarHtml(allPc.lack || !pcScores
               ? { lack: true, need: allPc.need }
