@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.92';
+    var FC_BUILD = 'rev.93';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11693,13 +11693,14 @@
       return Math.max(50, Math.min(100, Math.round(75 + 10 * z)));
     });
   }
-  /* ----- 포지션별 종합 점수: ATK·MID·DEF·GK만, ATT·COM 제외 ----- */
+  /* ----- 포지션별 종합 점수: ATK·MID·DEF·GK만, ATT·COM 제외.
+     FW·MF·DF·GK 종합은 해당 지표를 대부분 반영해 지표와 가깝게 둔다. ----- */
   var FC_POS_W = {
-    ST: [0.85, 0.15, 0, 0], LW: [0.75, 0.25, 0, 0], RW: [0.75, 0.25, 0, 0], FW: [0.85, 0.15, 0, 0],
+    ST: [0.85, 0.15, 0, 0], LW: [0.75, 0.25, 0, 0], RW: [0.75, 0.25, 0, 0], FW: [0.9, 0.1, 0, 0],
     CAM: [0.2, 0.7, 0.1, 0], AMF: [0.2, 0.7, 0.1, 0],
-    CM: [0.05, 0.65, 0.3, 0], LM: [0.1, 0.65, 0.25, 0], RM: [0.1, 0.65, 0.25, 0], MF: [0.05, 0.65, 0.3, 0],
+    CM: [0.05, 0.65, 0.3, 0], LM: [0.1, 0.65, 0.25, 0], RM: [0.1, 0.65, 0.25, 0], MF: [0, 0.85, 0.15, 0],
     CDM: [0, 0.3, 0.7, 0], LWB: [0.05, 0.2, 0.75, 0], RWB: [0.05, 0.2, 0.75, 0],
-    CB: [0, 0.1, 0.9, 0], LB: [0.05, 0.15, 0.8, 0], RB: [0.05, 0.15, 0.8, 0], DF: [0, 0.1, 0.9, 0],
+    CB: [0, 0.1, 0.9, 0], LB: [0.05, 0.15, 0.8, 0], RB: [0.05, 0.15, 0.8, 0], DF: [0, 0.05, 0.95, 0],
     GK: [0, 0, 0, 1]
   };
   function fcPosScore(scores, pos, adj) {
@@ -11893,7 +11894,8 @@
       });
     });
     // 세부 포지션 보정값: 지표와 같은 가중치로, 같은 포지션 평균 대비.
-    // 쿼터 수가 적을수록 작게 반영한다.
+    // 쿼터 수가 적을수록 작게, 최대 3점까지만 반영해 종합 점수가
+    // 해당 지표와 가깝게 유지되게 한다.
     var detailById = {};
     var posMembers = {};   // pos -> [{id, d}]
     Object.keys(detailRaw).forEach(function (id) {
@@ -11916,12 +11918,13 @@
         if (cat === 'DF') return 0.65 * zSupp[i] + 0.3 * zClean[i] + 0.05 * zTeamGoal[i];
         return 0.85 * zKeeper[i] + 0.15 * zSupp[i];
       });
-      var zAll = fcRadarZ(weighted);
       list.forEach(function (e, i) {
         var adj = 0;
         if (list.length >= 2) {
-          var z = Math.max(-2, Math.min(2, zAll[i] || 0));
-          adj = Math.max(-8, Math.min(8, Math.round(8 * z * e.d.q / (e.d.q + 4) * 10) / 10));
+          // 지표에 이미 반영된 기록이라 보정은 작게만 둔다. 다시
+          // 표준화하면 차이가 커져 본인 포지션 점수가 지표에서 멀어진다.
+          adj = Math.max(-3, Math.min(3,
+            Math.round(3 * (weighted[i] || 0) * e.d.q / (e.d.q + 4) * 10) / 10));
         }
         if (!detailById[e.id]) detailById[e.id] = {};
         detailById[e.id][pos] = { q: e.d.q, adj: adj };
