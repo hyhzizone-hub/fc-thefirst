@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.100';
+    var FC_BUILD = 'rev.101';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11871,8 +11871,8 @@
     return d ? (Number(d.adj) || 0) : 0;
   }
   function fcRadarAll(sm, rsOverride, todayOverride) {
-    // 2027년 1월 마지막 경기(1월 마지막 토요일 1월 30일)를
-    // 기록한 뒤부터는 2026년 개인 기록을 지표에서 뺀다. 늦어도
+    // 기준 경기인 2027년 1월 26일 경기를 기록한 뒤부터는
+    // 2026년 개인 기록을 지표에서 뺀다. 늦어도
     // 2027년 2월 1일부터는 뺀다. 2027년 1월 기록은 포함한다.
     // 2026년 시즌만 보는 화면은 입력에 2027년 경기가 없어 그대로
     // 2026년 기준으로 보인다.
@@ -11881,7 +11881,7 @@
       return Number(String(m.date || '').slice(0, 4)) >= 2027;
     });
     var lastJanRecorded = sm.some(function (m) {
-      return String(m.date || '').slice(0, 10) >= '2027-01-30';
+      return String(m.date || '').slice(0, 10) >= '2027-01-26';
     });
     var fcCombined = false;
     if (has2027 && (lastJanRecorded || fcTodayYmd(todayOverride) >= 20270201)) {
