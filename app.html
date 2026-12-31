@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.96';
+    var FC_BUILD = 'rev.97';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11743,15 +11743,14 @@
     });
     return q;
   }
-  // 포지션 종합 점수 표시값: 안 뛴 포지션도 지표 가중치로 계산해
-  // 숫자로 보이되, 실제로 뛴 회원보다 높지 않게 평균 아래 70점으로 제한한다.
+  // 포지션 종합 점수 표시값: 지표 그대로다. 다른 포지션 지표는
+  // rev.96부터 겹치는 작은 가중치만 반영돼 따로 제한하지 않는다.
   function fcGroupScore(scores, detail, group) {
     // 세부 보정은 넣지 않는다: 뛴 포지션만 보정이 붙어 안 뛴
     // 포지션보다 낮아지는 순서 뒤집힘이 생기고, 지표에 이미
     // 반영된 기록이 이중으로 반영된다.
     var sc = fcPosScore(scores, group, 0);
     if (sc == null) return null;
-    if (fcGroupQ(detail, group) <= 0) sc = Math.min(sc, 70);
     return sc;
   }
   function fcGroupPosHtml(scores, detail) {
@@ -11862,7 +11861,7 @@
         }
         // 골키퍼는 실제로 뛴 기록이 있으니 명단 가정(2026년)과
         // 전술 배치(2027년)와 상관없이 GK 상세에 반영한다. 그래야
-        // GK 점수 제한(70점)이 풀리고 올해의 골키퍼 후보가 된다.
+        // 올해의 골키퍼 후보가 된다.
         // 이미 GK로 센 쿼터(명단 GK·배치 GK)는 두 번 세지 않는다.
         [[q.gk1Id, q.gk1, 1, Number(q.score2) || 0],
          [q.gk2Id, q.gk2, 2, Number(q.score1) || 0]].forEach(function (pair) {
@@ -12107,7 +12106,6 @@
       if (!scores) return null;
       var detail = fcPosCache.detailById && fcPosCache.detailById[id];
       var sc = fcPosScore(scores, pos, fcDetailAdj(detail, pos));
-      if (sc != null && fcGroupQ(detail, FC_POS_CAT[pos]) <= 0) sc = Math.min(sc, 70);
       return sc;
     } catch (e) { return null; }
   };
