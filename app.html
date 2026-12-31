@@ -1466,7 +1466,8 @@
         </div>
       </div>
       <p id="mf-mode-hint" class="hidden text-[11px] text-gray-500 leading-relaxed bg-gray-50 border rounded-lg px-3 py-2">
-        인원이 부족해 경기를 못 한 날(풋살 등)에 사용해요. 아래에서 선택한 선수의 출석만 기록되고,
+        인원이 부족해 경기를 못 한 날(풋살 등)에 사용해요. 아래에서 선택한 선수의 출석과
+        그날 카풀 운전 점수가 반영되고, 경기 기록 목록에 남아 출석 인원을 확인할 수 있어요.
         점수·득점·M.O.M 투표는 없어요.
       </p>
 
@@ -1576,7 +1577,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.60';
+    var FC_BUILD = 'rev.61';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -3781,7 +3782,7 @@
             <span class="text-xs font-bold px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
               <i class="fa-solid fa-user-check"></i> 출석만 기록
             </span>
-            <span class="text-[11px] text-gray-400">점수·M.O.M 없음</span>
+            <span class="text-[11px] text-gray-400">출석·카풀 반영 · 점수·M.O.M 없음</span>
           </div>
           <div class="flex flex-wrap gap-1">
             ${m.participants.map((n, i) => `<span class="px-2 py-1 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold">${esc(partLabel(m, i))}</span>`).join('')}
@@ -15415,7 +15416,7 @@
         var mid, right;
         if (m.type === '출석') {
           mid = '<span class="whitespace-nowrap text-xs text-gray-600">출석 기록</span>';
-          right = '';
+          right = '<span class="whitespace-nowrap text-[11px] font-bold text-emerald-700">출석 ' + (m.participants || []).length + '명</span>';
         } else {
           var w1 = m.score1 > m.score2, w2 = m.score2 > m.score1;
           var t1 = teamTone(m.team1), t2 = teamTone(m.team2);
