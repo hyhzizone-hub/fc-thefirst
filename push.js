@@ -156,6 +156,7 @@
   var depth = 0;
   var stale = false;        // 지금 막이가 사용자 동작 없이 만들어졌는지
   var lastExitTap = 0;
+  var exitArmed = false;     // 홈에서 종료 안내를 띄우고 첫 칸으로 돌아온 상태 (다음 뒤로 가기가 그대로 종료됨)
   var exiting = false;      // 종료하려고 기록을 거슬러 나가는 중인지
   var exitSteps = 0;
   var expectForward = false; // 빈 칸에서 앞으로 돌아오는 중인지
@@ -241,6 +242,7 @@
     }
     else if (d.fcType === 'back-result' && pending) pending(!!d.handled);
     else if (d.fcType === 'tap' && inited && !exiting) {
+      exitArmed = false; lastExitTap = 0;   // 화면을 누르면 종료 의사를 거두고 막이를 다시 쌓음
       // 화면을 누를 때 막이를 넉넉히 미리 쌓아 둠. 안쪽 화면을 누른 동작도
       // 이 페이지의 사용자 동작이라, 이때 만든 칸은 뒤로 가기에서 건너뛰지 않음.
       // 뒤로 가기를 처리한 뒤에 새 막이를 만들면 사용자 동작 없이 만든 칸이 돼서
@@ -288,7 +290,7 @@
     resumeStage = 0;
     clearTimeout(resumeTimer);
     if (window.fcShowSplash) window.fcShowSplash(true, true);   // 다시 불러오는 동안 빈 화면을 가림
-    inited = false; depth = 0; appWin = null;
+    inited = false; depth = 0; appWin = null; exitArmed = false; lastExitTap = 0; queuedBacks = 0;
     var fr = document.getElementById('app');
     try {
       if (fr) {
@@ -415,20 +417,17 @@
         if (queuedBacks > 0) { queuedBacks--; processBack(); }
         return;
       }
-      // 첫 화면: 2초 안에 한 번 더 누르면 종료, 아니면 안내만
+      // 첫 화면: 안내를 띄우고 첫 칸(fcb:0)까지 한 번에 돌아감.
+      // 예전에는 여기서 한 칸 더 거슬러 가라고 했는데, 앞에 칸이 없으면
+      // 그 이동이 통째로 무시돼서 몇 번을 눌러도 종료가 안 됐음.
+      // 첫 칸에 서 있으면 다음 뒤로 가기는 막이에 걸리지 않고 그대로 종료됨
+      // (앞에 빈 칸이 있으면 아래 popstate에서 그 칸을 건너뛰어 나감).
       var now = Date.now();
-      if (now - lastExitTap < 2000) {
-        queuedBacks = 0;
-        exiting = standalone();   // 설치한 앱에서만 빈 칸들을 건너뛰어 나감
-        exitSteps = 0;
-        history.go(-(depth + 1));
-        if (exiting) setTimeout(function () { exiting = false; }, 3000);
-        return;
-      }
       lastExitTap = now;
-      // 안내 뒤에도 새 막이를 만들지 않음: 다음 뒤로 가기가 미리 쌓은 칸을 씀
+      queuedBacks = 0;
+      exitArmed = true;
       exitToast();
-      if (queuedBacks > 0) { queuedBacks--; processBack(); }
+      if (depth > 0) { var d = depth; depth = 0; history.go(-d); }
     }
     var timer = setTimeout(function () { finish(false, true); }, 800);
     pending = function (handled) { finish(handled, false); };
@@ -442,6 +441,16 @@
       // 종료 중: 표시 없는 빈 칸에 닿으면 한 칸 더 거슬러 나감 (최대 4칸)
       if (s < 0 && exitSteps < 4) { exitSteps++; history.back(); }
       return;
+    }
+    if (exitArmed) {
+      if (s === 0) { depth = 0; return; }   // 첫 칸 도착: 다음 뒤로 가기가 그대로 종료됨
+      if (s < 0) {
+        // 첫 칸 앞에 빈 칸이 있는 경우: 설치한 앱에서는 그 칸들을 건너뛰어 나감
+        exitArmed = false;
+        if (standalone()) { exiting = true; exitSteps = 0; history.back(); }
+        return;
+      }
+      exitArmed = false; depth = s; return;   // 앞으로 가기 등: 종료 의사 취소
     }
     if (expectForward) {
       // 빈 칸에서 앞으로 돌아온 자리: 여기서 뒤로 가기를 앱 안에서 처리
@@ -471,7 +480,7 @@
   // 종료하려다 되돌아온 경우(뒤로 가기 보관본에서 복원) 상태 초기화
   window.addEventListener('pageshow', function (e) {
     if (!e.persisted) return;
-    exiting = false; expectForward = false; pending = null; queuedBacks = 0; lastExitTap = 0;
+    exiting = false; expectForward = false; pending = null; queuedBacks = 0; lastExitTap = 0; exitArmed = false;
     var s = stateDepth();
     if (s >= 0) depth = s;
     resumePending = true;
