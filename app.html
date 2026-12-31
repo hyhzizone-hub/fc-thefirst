@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.111';
+    var FC_BUILD = 'rev.112';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11870,15 +11870,17 @@
     var panels = items.map(function (it) {
       var pid = 'fc-detail-' + seq + '-' + it[0];
       var rows = (FC_DETAIL_POS[it[0]] || []).map(function (pos) {
-        return '<div class="flex items-center justify-between py-1">' +
-          '<span class="text-xs font-bold" style="color:' + it[1] + '">' + pos + '</span>' +
-          '<span class="text-sm font-extrabold text-gray-900">' +
+        return '<div class="flex items-center" style="padding:3px 0;line-height:1.25">' +
+          '<span class="text-xs font-bold" style="color:' + it[1] + ';flex:1">' + pos + '</span>' +
+          '<span class="text-sm font-extrabold text-gray-900" ' +
+          'style="min-width:36px;text-align:right">' +
           fcPosScore(scores, pos, fcDetailAdj(detail, pos)) + '</span>' +
-          '<span class="text-[11px] font-semibold text-gray-500">' +
+          '<span class="text-[11px] font-semibold text-gray-500" ' +
+          'style="min-width:40px;text-align:right">' +
           fcDetailQ(detail, pos) + 'Q</span></div>';
       }).join('');
-      return '<div id="' + pid + '" style="display:none" class="mt-2">' +
-        '<div style="background:' + it[2] + '" class="rounded-xl px-3 py-1">' +
+      return '<div id="' + pid + '" style="display:none;margin-top:6px">' +
+        '<div style="background:' + it[2] + ';padding:5px 12px" class="rounded-xl">' +
         rows + '</div></div>';
     }).join('');
     return '<div class="grid grid-cols-4 gap-2 mt-2">' + tiles + '</div>' + panels;
