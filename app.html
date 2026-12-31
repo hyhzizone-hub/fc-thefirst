@@ -1563,7 +1563,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.81';
+    var FC_BUILD = 'rev.82';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11611,7 +11611,7 @@
     var mean = values.reduce(function (a, v) { return a + v; }, 0) / n;
     var sd = Math.sqrt(values.reduce(function (a, v) { return a + (v - mean) * (v - mean); }, 0) / n);
     if (!sd) return values.map(function () { return 0; });
-    return values.map(function (v) { return (v - mean) / sd; });
+    return values.map(function (v) { return Math.max(-1.8, Math.min(1.8, (v - mean) / sd)); });
   }
   function fcRadarScores(rawSets, myIdx) {
     return rawSets.map(function (values) {
@@ -11621,11 +11621,11 @@
   }
   /* ----- 포지션별 종합 점수: ATK·MID·DEF·GK만, ATT·COM 제외 ----- */
   var FC_POS_W = {
-    ST: [0.7, 0.3, 0, 0], LW: [0.6, 0.4, 0, 0], RW: [0.6, 0.4, 0, 0], FW: [0.7, 0.3, 0, 0],
-    CAM: [0.35, 0.65, 0, 0], AMF: [0.35, 0.65, 0, 0],
-    CM: [0.15, 0.6, 0.25, 0], LM: [0.3, 0.55, 0.15, 0], RM: [0.3, 0.55, 0.15, 0], MF: [0.2, 0.55, 0.25, 0],
-    CDM: [0, 0.4, 0.6, 0], LWB: [0.1, 0.3, 0.6, 0], RWB: [0.1, 0.3, 0.6, 0],
-    CB: [0, 0.15, 0.85, 0], LB: [0.1, 0.25, 0.65, 0], RB: [0.1, 0.25, 0.65, 0], DF: [0, 0.2, 0.8, 0],
+    ST: [0.85, 0.15, 0, 0], LW: [0.75, 0.25, 0, 0], RW: [0.75, 0.25, 0, 0], FW: [0.85, 0.15, 0, 0],
+    CAM: [0.2, 0.7, 0.1, 0], AMF: [0.2, 0.7, 0.1, 0],
+    CM: [0.05, 0.65, 0.3, 0], LM: [0.1, 0.65, 0.25, 0], RM: [0.1, 0.65, 0.25, 0], MF: [0.05, 0.65, 0.3, 0],
+    CDM: [0, 0.3, 0.7, 0], LWB: [0.05, 0.2, 0.75, 0], RWB: [0.05, 0.2, 0.75, 0],
+    CB: [0, 0.1, 0.9, 0], LB: [0.05, 0.15, 0.8, 0], RB: [0.05, 0.15, 0.8, 0], DF: [0, 0.1, 0.9, 0],
     GK: [0, 0, 0, 1]
   };
   function fcPosScore(scores, pos, adj) {
@@ -11774,9 +11774,9 @@
       var weighted = list.map(function (_, i) {
         var attackPart = (zTeamGoal[i] + zInvolved[i]) / 2;
         if (cat === 'FW') return 0.6 * zGoal[i] + 0.3 * zAssist[i] + 0.1 * zSupp[i];
-        if (cat === 'MF') return 0.5 * zAssist[i] + 0.3 * zGoal[i] + 0.2 * zSupp[i];
-        if (cat === 'DF') return 0.6 * zSupp[i] + 0.3 * zClean[i] + 0.1 * attackPart;
-        return 0.8 * zKeeper[i] + 0.2 * zSupp[i];
+        if (cat === 'MF') return 0.65 * zAssist[i] + 0.1 * zGoal[i] + 0.25 * zSupp[i];
+        if (cat === 'DF') return 0.65 * zSupp[i] + 0.3 * zClean[i] + 0.05 * zTeamGoal[i];
+        return 0.85 * zKeeper[i] + 0.15 * zSupp[i];
       });
       var zAll = fcRadarZ(weighted);
       list.forEach(function (e, i) {
@@ -11837,9 +11837,9 @@
     pool.forEach(function (_, i) {
       var attackPart = (zTeamGoalQ[i] + zInvolvedQ[i]) / 2;
       atkZ.push(0.6 * zGoal[i] + 0.3 * zAssist[i] + 0.1 * zSupp[i]);
-      midZ.push(0.5 * zAssist[i] + 0.3 * zGoal[i] + 0.2 * zSupp[i]);
-      defZ.push(0.6 * zSupp[i] + 0.3 * zClean[i] + 0.1 * attackPart);
-      gkZ.push(0.8 * zKeeper[i] + 0.2 * zGkSupp[i]);
+      midZ.push(0.65 * zAssist[i] + 0.1 * zGoal[i] + 0.25 * zSupp[i]);
+      defZ.push(0.65 * zSupp[i] + 0.3 * zClean[i] + 0.05 * zTeamGoalQ[i]);
+      gkZ.push(0.85 * zKeeper[i] + 0.15 * zGkSupp[i]);
     });
     var zSets = [atkZ, midZ, defZ, gkZ, sincereRaw, devotionRaw].map(fcRadarZ);
     pool.forEach(function (p, i) {
