@@ -1561,7 +1561,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.73';
+    var FC_BUILD = 'rev.74';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11669,7 +11669,7 @@
       '<h4 class="text-sm font-bold text-gray-800">선수 지표</h4>';
     if (!radar || radar.loading) return head + '<p class="text-xs text-gray-400 text-center py-6">집계 중…</p></div>';
     if (radar.lack) return head + '<p class="text-xs text-gray-400 text-center py-6">자료 부족 · ' + radar.need + '경기 이상 출전하면 보여요</p></div>';
-    var labels = ['공격', '수비', '골키퍼', '성실', '헌신'];
+    var labels = ['ATK', 'DEF', 'GK', 'ATT', 'COM'];
     var colors = ['#dc2626', '#2563eb', '#ca8a04', '#16a34a', '#ea580c'];
     var cx = 160, cy = 132, R = 92;
     function pt(i, score) {
@@ -11697,7 +11697,7 @@
       return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="middle" font-size="14" font-weight="700" fill="' + colors[i] + '">' + labels[i] + ' ' + s + '</text>';
     }).join('');
     return head +
-      '<svg viewBox="0 0 320 260" width="100%" height="260" role="img" aria-label="공격 수비 골키퍼 성실 헌신 오각형">' +
+      '<svg viewBox="0 0 320 260" width="100%" height="260" role="img" aria-label="ATK DEF GK ATT COM 오각형">' +
       '<polygon points="' + ring(100) + '" fill="none" stroke="#e5e7eb"/>' +
       '<polygon points="' + ring(75) + '" fill="none" stroke="#e5e7eb"/>' +
       '<polygon points="' + ring(50) + '" fill="none" stroke="#e5e7eb"/>' + axes +
