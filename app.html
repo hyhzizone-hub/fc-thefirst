@@ -599,7 +599,6 @@
             <button id="rm-position" onclick="setRandomMode('position')" class="py-2 rounded-lg transition">포지션 균형</button>
             <button id="rm-power" onclick="setRandomMode('power')" class="py-2 rounded-lg transition">전력 균형</button>
           </div>
-          <p id="random-mode-hint" class="text-[11px] text-gray-400 leading-relaxed"></p>
         </div>
 
         <div class="grid grid-cols-2 gap-2 pt-1">
@@ -1563,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.88';
+    var FC_BUILD = 'rev.89';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -1807,9 +1806,9 @@
       { label: 'C', box: 'bg-orange-50 border-orange-200', badge: 'bg-orange-500', text: 'text-orange-700' }
     ];
     const RANDOM_MODES = {
-      random:   { label: '완전 랜덤',   hint: '포지션과 상관없이 무작위로 나눠요.' },
-      position: { label: '포지션 균형', hint: 'GK·DF·MF·FW가 팀마다 고르게 들어가도록 나눠요.' },
-      power:    { label: '전력 균형',   hint: '최신 스탯 탭(예: 스탯(2027))의 점수(비공개)를 참고해 팀 전력이 비슷해지도록 나눠요. 점수는 화면에 표시되지 않아요.' }
+      random:   { label: '완전 랜덤' },
+      position: { label: '포지션 균형' },
+      power:    { label: '전력 균형' }
     };
     const SUGGEST_STATUS_STYLE = {
       '접수': 'bg-gray-100 text-gray-600',
@@ -5743,7 +5742,6 @@
           document.getElementById('rm-' + k).className = 'py-2 rounded-lg transition ' +
             (randomMode === k ? 'bg-white text-violet-700 shadow-sm' : 'text-gray-500 hover:text-gray-700');
         });
-        document.getElementById('random-mode-hint').textContent = RANDOM_MODES[randomMode].hint;
         document.getElementById('random-assign-label').textContent = randomData ? '재분배' : '팀 배정하기';
         const resetBtn = document.getElementById('random-reset-btn');
         resetBtn.classList.toggle('hidden', !randomData);
