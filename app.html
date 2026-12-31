@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.98';
+    var FC_BUILD = 'rev.99';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -5120,8 +5120,22 @@
         return null;
       }
       if (!statsReady() || typeof window.fcRadarAll !== 'function') return null;
-      const sm = list.filter(m => m.type !== '출석' && String(m.date || '').slice(0, 4) === year);
-      const all = window.fcRadarAll(sm);
+      // 지표 기준: 2027년 1월까지는 2026년 기록을 함께 반영하고,
+      // 2027년 2월부터는 2026년 개인 기록만 빼고 2027년 1월 기록은 포함한다.
+      const indYears = window.fcIndicatorYears ? window.fcIndicatorYears(year) : [Number(year)];
+      let ind = null;
+      if (indYears.length > 1) {
+        ind = window.fcIndicatorData ? window.fcIndicatorData(year,
+          currentUser ? currentUser.token : '', function () {
+            if (String(selectedYear) !== year) return;
+            if (statsSub === 'summary') renderSeasonWrap();
+            else if (POS_SUBS.includes(statsSub)) renderRecordStats();
+          }) : null;
+        if (!ind) return null;
+      }
+      const sm = (ind ? ind.list : list).filter(m => m.type !== '출석' &&
+        indYears.includes(Number(String(m.date || '').slice(0, 4))));
+      const all = window.fcRadarAll(sm, ind ? ind.rs : undefined);
       if (all.lack) return { lack: true, need: all.need };
       const members = players.filter(p => !p.isGuest && !p.isCompanion && Number(p.memberId) && all.byId[Number(p.memberId)]);
       // 시상·순위 후보는 해당 포지션 회원만: 2026년까지는 명단 포지션,
@@ -11635,6 +11649,12 @@
       .withSuccessHandler(function (res) { busy = false; if (res && res.list) meMs = res.list; paint(); })
       .withFailureHandler(function () { busy = false; if (!meMs) render(); })
       .getMatches(currentUser ? currentUser.token : '', year);
+    // 2027년 1월까지 지표는 2026년 기록과 함께 계산한다.
+    if (window.fcIndicatorData) {
+      window.fcIndicatorData(year, currentUser ? currentUser.token : '', function () {
+        lastSig = ''; paint();
+      });
+    }
   }
 
   function yearOf(m) { return String(m.date || '').slice(0, 4); }
@@ -11772,12 +11792,103 @@
   // 소화했다고 가정하고, 2027년부터는 전술 포메이션 쿼터 배치(lineup)
   // 실제 데이터를 반영한다. 세부 포지션 기록은 같은 포지션 평균과
   // 비교해 가중치 점수에 조금씩 반영한다(자료가 적으면 작게).
+  // 지표 기준 연도: 2026년은 시범운영이라 2027년 1월까지만
+  // 2026년 기록을 함께 반영한다. 2027년 2월부터는 2026년 개인
+  // 기록만 빼고, 2027년 1월 기록은 그대로 포함해 2027년 기록만으로
+  // 계산한다. 경기 기록과 2026년 시즌 기록 자체는 지우지 않는다.
+  function fcTodayYmd(todayOverride) {
+    if (todayOverride) return Number(todayOverride) || 0;
+    var now = new Date();
+    return now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  }
+  function fcIndicatorYears(year, todayOverride) {
+    var y = parseInt(String(year), 10) || 0;
+    if (y === 2027 && fcTodayYmd(todayOverride) < 20270201) return [2026, 2027];
+    return [y];
+  }
+  function fcMergeDevotion(rsList) {
+    var byId = {};
+    (rsList || []).forEach(function (rs) {
+      ((rs && rs.devotion) || []).forEach(function (x) {
+        if (!Number(x.memberId)) return;
+        var id = Number(x.memberId);
+        byId[id] = (byId[id] || 0) + (Number(x.year) || 0);
+      });
+    });
+    return { devotion: Object.keys(byId).map(function (id) {
+      return { memberId: Number(id), year: byId[id] };
+    }) };
+  }
+  var fcIndCache = { key: '', list: null, rs: null, busy: false, cbs: [] };
+  function fcIndicatorPeek(year) {
+    var years = fcIndicatorYears(year);
+    if (years.length < 2) return null;
+    return (fcIndCache.key === years.join('-') && fcIndCache.list) ? fcIndCache : null;
+  }
+  // 합본이 필요할 때만 두 해 경기·헌신 기록을 받아 둔다.
+  // 준비됐으면 바로 돌려주고, 아니면 받아 온 뒤 onReady를 부른다.
+  function fcIndicatorData(year, token, onReady) {
+    var years = fcIndicatorYears(year);
+    if (years.length < 2) return null;
+    var ready = fcIndicatorPeek(year);
+    if (ready) return ready;
+    if (onReady) fcIndCache.cbs.push(onReady);
+    if (fcIndCache.busy && fcIndCache.key === years.join('-')) return null;
+    var cbs = fcIndCache.cbs;
+    fcIndCache = { key: years.join('-'), list: null, rs: null, busy: true, cbs: cbs };
+    var lists = {}, rss = {}, pending = years.length * 2;
+    function done() {
+      if (--pending > 0) return;
+      var list = [];
+      years.forEach(function (y) { list = list.concat(lists[y] || []); });
+      fcIndCache.list = list;
+      fcIndCache.rs = fcMergeDevotion(years.map(function (y) { return rss[y]; }));
+      fcIndCache.busy = false;
+      var run = fcIndCache.cbs; fcIndCache.cbs = [];
+      run.forEach(function (cb) { try { cb(); } catch (e) {} });
+    }
+    years.forEach(function (y) {
+      google.script.run
+        .withSuccessHandler(function (res) { lists[y] = (res && res.list) || []; done(); })
+        .withFailureHandler(function () { lists[y] = []; done(); })
+        .getMatches(token || '', String(y));
+      google.script.run
+        .withSuccessHandler(function (res) { rss[y] = res || {}; done(); })
+        .withFailureHandler(function () { rss[y] = {}; done(); })
+        .getRecordStats(String(y), token || '');
+    });
+    return null;
+  }
+  window.fcIndicatorYears = fcIndicatorYears;
+  window.fcIndicatorPeek = fcIndicatorPeek;
+  window.fcIndicatorData = fcIndicatorData;
   function fcDetailAdj(detail, pos) {
     if (!detail) return 0;
     var d = detail[pos] || detail[FC_POS_CAT[pos]];
     return d ? (Number(d.adj) || 0) : 0;
   }
-  function fcRadarAll(sm, rsOverride) {
+  function fcRadarAll(sm, rsOverride, todayOverride) {
+    // 2027년 2월부터는 2026년 개인 기록을 지표에서 뺀다.
+    // 2027년 1월 기록은 포함한다. 2026년 시즌만 보는 화면은
+    // 입력에 2027년 경기가 없어 그대로 2026년 기준으로 보인다.
+    sm = (sm || []).slice();
+    var has2027 = sm.some(function (m) {
+      return Number(String(m.date || '').slice(0, 4)) >= 2027;
+    });
+    var fcCombined = false;
+    if (has2027 && fcTodayYmd(todayOverride) >= 20270201) {
+      sm = sm.filter(function (m) {
+        return Number(String(m.date || '').slice(0, 4)) >= 2027;
+      });
+    } else if (has2027) {
+      fcCombined = sm.some(function (m) {
+        return Number(String(m.date || '').slice(0, 4)) === 2026;
+      });
+      sm = sm.filter(function (m) {
+        var y = Number(String(m.date || '').slice(0, 4));
+        return y === 2026 || y === 2027;
+      });
+    }
     var playedBy = {}, playedQBy = {}, goalBy = {}, assistBy = {}, involvedBy = {}, teamGoalsQBy = {};
     var defQBy = {}, concededBy = {}, cleanBy = {}, gkQBy = {}, gkPtsBy = {}, gkConcededBy = {};
     var detailRaw = {};   // id -> pos -> {q, sum}
@@ -11975,7 +12086,9 @@
       gkConcededRaw.push(gkQBy[id] ? (gkConcededBy[id] || 0) / gkQBy[id] : null);
       teamGoalQRaw.push(pq ? (teamGoalsQBy[id] || 0) / pq : 0);
       involvedQRaw.push(pq ? (involvedBy[id] || 0) / pq : 0);
-      sincereRaw.push(Number(p.rate) || 0);
+      sincereRaw.push(fcCombined && sm.length
+        ? (playedBy[id] || 0) / sm.length * 100
+        : (Number(p.rate) || 0));
       devotionRaw.push(devotionBy[id] || 0);
     });
     function fillNull(values) {
@@ -12102,13 +12215,24 @@
         return null;
       }
       fcPosRetry = 0;
-      var sm = list.filter(function (m) { return m.type !== '출석' && yearOf(m) === year; });
-      var key = year + '|' + sm.length + '|' + (sm.length ? sm[sm.length - 1].id : 0) + '|' +
+      var indYears = fcIndicatorYears(year);
+      var ind = null;
+      if (indYears.length > 1) {
+        ind = fcIndicatorData(year, currentUser ? currentUser.token : '', function () {
+          fcPosCache.key = ''; fcPosRetrySoon();
+        });
+        if (!ind) { fcPosRetrySoon(); return null; }
+      }
+      var sm = (ind ? ind.list : list).filter(function (m) {
+        return m.type !== '출석' && indYears.indexOf(Number(yearOf(m))) >= 0;
+      });
+      var key = year + '|' + indYears.join('-') + '|' + sm.length + '|' +
+        (sm.length ? sm[sm.length - 1].id : 0) + '|' +
         (recordStats.matchCount || 0) + '|' + (players || []).map(function (p) {
           return (p.memberId || '') + ':' + (p.position || '');
         }).join(',');
       if (fcPosCache.key !== key) {
-        var allPos = fcRadarAll(sm);
+        var allPos = fcRadarAll(sm, ind ? ind.rs : undefined);
         fcPosCache = { key: key, byId: allPos.byId, detailById: allPos.detailById };
       }
       var scores = fcPosCache.byId[id];
@@ -12321,8 +12445,13 @@
     var radarMaps = null;
     (function () {
       if (!ready) return;
-      var all = fcRadarAll(sm);
-      radarMaps = all;
+      radarMaps = fcRadarAll(sm);
+      var ind = window.fcIndicatorPeek ? window.fcIndicatorPeek(year) : null;
+      var indSm = ind ? ind.list.filter(function (m) {
+        return m.type !== '출석' &&
+          window.fcIndicatorYears(year).indexOf(Number(yearOf(m))) >= 0;
+      }) : sm;
+      var all = fcRadarAll(indSm, ind ? ind.rs : undefined);
       var myScores = myId ? all.byId[myId] : null;
       if (!myScores) {
         var mp = (players || []).filter(function (p) { return !p.isGuest && isMe(p.memberId, p.name); })[0];
@@ -19408,11 +19537,21 @@
         var decided = W + D + L;
 
         var allPc = null, pcId = curId || (p && Number(p.memberId)) || 0;
-        try { if (typeof window.fcRadarAll === 'function') allPc = window.fcRadarAll(sm, rs || {}); } catch (e) { allPc = null; }
-        var pcPQ = allPc && pcId ? (allPc.playedQBy[pcId] || 0) : 0;
-        var pcDQ = allPc && pcId ? (allPc.defQBy[pcId] || 0) : 0;
-        var pcApQ = pcPQ ? (((allPc.goalBy[pcId] || 0) + (allPc.assistBy[pcId] || 0)) / pcPQ).toFixed(2) : '-';
-        var pcGaQ = pcDQ ? ((allPc.concededBy[pcId] || 0) / pcDQ).toFixed(2) : '-';
+        var seasonPc = null;
+        try {
+          if (typeof window.fcRadarAll === 'function') {
+            seasonPc = window.fcRadarAll(sm, rs || {});
+            var indPc = window.fcIndicatorPeek ? window.fcIndicatorPeek(year) : null;
+            allPc = indPc ? window.fcRadarAll(indPc.list.filter(function (m) {
+              return m.type !== '출석' &&
+                window.fcIndicatorYears(year).indexOf(Number(String(m.date || '').slice(0, 4))) >= 0;
+            }), indPc.rs) : seasonPc;
+          }
+        } catch (e) { allPc = null; seasonPc = null; }
+        var pcPQ = seasonPc && pcId ? (seasonPc.playedQBy[pcId] || 0) : 0;
+        var pcDQ = seasonPc && pcId ? (seasonPc.defQBy[pcId] || 0) : 0;
+        var pcApQ = pcPQ ? (((seasonPc.goalBy[pcId] || 0) + (seasonPc.assistBy[pcId] || 0)) / pcPQ).toFixed(2) : '-';
+        var pcGaQ = pcDQ ? ((seasonPc.concededBy[pcId] || 0) / pcDQ).toFixed(2) : '-';
 
         var season = '<div class="bg-white rounded-2xl shadow-sm p-4 space-y-2">' +
           '<h4 class="text-sm font-bold text-gray-800"><i class="fa-solid fa-chart-simple text-red-500 mr-1.5"></i>이번 시즌</h4>' +
@@ -19503,6 +19642,7 @@
         if (!rsCache[year] && typeof recordStats !== 'undefined' && recordStats && String(recordStats.year) === year) rsCache[year] = recordStats;
         google.script.run.withSuccessHandler(function (res) { if (res) { rsCache[year] = res; paint(); } })
           .withFailureHandler(function () {}).getRecordStats(year, tok);
+        if (window.fcIndicatorData) window.fcIndicatorData(year, tok, paint);
       }
 
       window.openPlayerCard = function (name, memberId) {
@@ -20267,7 +20407,9 @@
             if (typeof window.fcRadarAll === 'function') {
               var smAll = (typeof matches !== 'undefined' && Array.isArray(matches) ? matches : [])
                 .filter(function (m) { return m && m.type !== '출석'; });
-              var cacheKey = smAll.length + '|' + (smAll.length ? smAll[smAll.length - 1].id : 0) + '|' +
+              var cacheKey = (window.fcIndicatorYears
+                ? window.fcIndicatorYears(String(selectedYear)).join('-') : '') + '|' +
+                smAll.length + '|' + (smAll.length ? smAll[smAll.length - 1].id : 0) + '|' +
                 ((typeof players !== 'undefined' && players) ? players.length : 0) + '|' +
                 ((typeof recordStats !== 'undefined' && recordStats && recordStats.matchCount) || 0);
               var cache = window.__fcWinProbScoreCache;
