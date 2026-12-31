@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.119';
+    var FC_BUILD = 'rev.120';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -20144,7 +20144,9 @@
         '#fc-match-card .fc-mc-att-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-content:flex-start;}',
         '#fc-match-card .fc-mc-chip{display:inline-flex;align-items:center;gap:4px;min-height:32px;background:#f4f4f5;border:1px solid #e4e4e7;border-radius:999px;padding:6px 10px;font-size:12px;color:#3f3f46;}',
         '#fc-match-card .fc-mc-chip.fc-mc-chip-hidden{display:none!important;}',
-        '#fc-match-card .fc-mc-random-badge{display:inline-block;padding:1px 7px;border-radius:999px;background:#ede9fe;color:#6d28d9;font-size:11px;font-weight:900;vertical-align:2px;}',
+        '#fc-match-card .fc-mc-random-badge,#fc-match-card .fc-mc-fixed-badge{display:inline-block;padding:1px 7px;border-radius:999px;background:#ede9fe;color:#6d28d9;font-size:11px;font-weight:900;vertical-align:2px;}',
+        '#fc-match-card .fc-mc-fixed-badge{background:#e2e8f0;color:#334155;}',
+        'html.dark #fc-match-card .fc-mc-fixed-badge{background:#334155;color:#e2e8f0;}',
         '#fc-match-card .fc-mc-random-reset{flex:none;border:1px solid #ddd6fe;background:#f5f3ff;color:#6d28d9;border-radius:999px;padding:5px 10px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap;}',
         '#fc-match-card .fc-mc-att-head-btns{flex:none;display:inline-flex;align-items:center;gap:6px;margin-left:auto;}',
         '#fc-match-card .fc-mc-random-go{flex:none;display:inline-flex;align-items:center;gap:4px;border:1px solid #7c3aed;background:#7c3aed;color:#fff;border-radius:999px;padding:5px 10px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap;}',
@@ -21058,7 +21060,8 @@
           (attHtml ? '<div class="fc-mc-vote-status"><div class="fc-mc-vote-status-head">' +
             '<p class="fc-mc-vote-status-title">참석 현황' +
             ((typeof fcRandomActive === 'function' && fcRandomActive())
-              ? ' <span class="fc-mc-random-badge">랜덤팀</span>' : '') + '</p>' +
+              ? ' <span class="fc-mc-random-badge">랜덤팀</span>'
+              : ' <span class="fc-mc-fixed-badge">고정팀</span>') + '</p>' +
             '<span class="fc-mc-att-head-btns">' +
             ((typeof fcRandomActive === 'function' && fcRandomActive() &&
               typeof isAdminUser === 'function' && isAdminUser())
