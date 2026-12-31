@@ -1563,7 +1563,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.80';
+    var FC_BUILD = 'rev.81';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -5140,6 +5140,7 @@
       const posTop = g => (posAll && !posAll.lack) ? topOf(posAll[g]) : null;
       const posText = g => !ready || !posAll ? '집계 중…' : (posAll.lack ? '자료 부족' : topText(posTop(g), '점', true));
       const topFW = posTop('FW'), topMF = posTop('MF'), topDF = posTop('DF'), topGK = posTop('GK');
+      const topMom = ready ? topOf((recordStats.mom || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
       const topDevotion = ready ? topOf((recordStats.devotion || []).map(x => ({ name: x.name, label: x.label, memberId: x.memberId, value: x.year }))) : null;
       const row = (label, value, bg, icon) => `
         <div class="flex items-center justify-between gap-3 py-2 px-3 rounded-xl ${bg || 'bg-gray-50'}">
@@ -5183,8 +5184,9 @@
             ${row('득점왕', topText(topGoal, '골', true), 'bg-orange-50', 'fa-crown text-orange-500')}
             ${row('도움왕', topText(topAssist, '도움', true), 'bg-sky-50', 'fa-handshake text-sky-600')}
             ${row('헌신왕', topText(topDevotion, '점', true), 'bg-rose-50', 'fa-hand-holding-heart text-rose-500')}
+            ${row('올해의 선수', topText(topMom, '회', true), 'bg-violet-50', 'fa-trophy text-violet-600')}
             ${row('올해의 공격수', posText('FW'), 'bg-red-50', 'fa-futbol text-red-500')}
-            ${row('올해의 미드필더', posText('MF'), 'bg-sky-50', 'fa-arrows-left-right text-sky-600')}
+            ${row('올해의 미드필더', posText('MF'), 'bg-sky-50', 'fa-compass text-sky-600')}
             ${row('올해의 수비수', posText('DF'), 'bg-blue-50', 'fa-shield-halved text-blue-600')}
             ${row('올해의 골키퍼', posText('GK'), 'bg-amber-50', 'fa-hand text-amber-600')}
           </div>
