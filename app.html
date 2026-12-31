@@ -1561,7 +1561,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.74';
+    var FC_BUILD = 'rev.75';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -11647,7 +11647,7 @@
   }
 
 
-  /* ===== 선수 지표 오각형 (공격·수비·골키퍼·성실·헌신) =====
+  /* ===== 선수 지표 육각형 (공격·미드필더·수비·골키퍼·성실·헌신) =====
      전체 회원 평균 75점, 편차 1만큼 10점, 최소 50점·최대 100점.
      통계 점수 원본은 쓰지 않고 이미 불러온 기록으로만 계산한다. */
   function fcRadarZ(values) {
@@ -11669,20 +11669,20 @@
       '<h4 class="text-sm font-bold text-gray-800">선수 지표</h4>';
     if (!radar || radar.loading) return head + '<p class="text-xs text-gray-400 text-center py-6">집계 중…</p></div>';
     if (radar.lack) return head + '<p class="text-xs text-gray-400 text-center py-6">자료 부족 · ' + radar.need + '경기 이상 출전하면 보여요</p></div>';
-    var labels = ['ATK', 'DEF', 'GK', 'ATT', 'COM'];
-    var colors = ['#dc2626', '#2563eb', '#ca8a04', '#16a34a', '#ea580c'];
+    var labels = ['ATK', 'MID', 'DEF', 'GK', 'ATT', 'COM'];
+    var colors = ['#dc2626', '#0ea5e9', '#2563eb', '#ca8a04', '#16a34a', '#ea580c'];
     var cx = 160, cy = 132, R = 92;
     function pt(i, score) {
-      var ang = (-90 + i * 72) * Math.PI / 180;
+      var ang = (-90 + i * 60) * Math.PI / 180;
       var r = R * score / 100;
       return [cx + r * Math.cos(ang), cy + r * Math.sin(ang)];
     }
     function ring(score) {
-      return [0, 1, 2, 3, 4].map(function (i) {
+      return [0, 1, 2, 3, 4, 5].map(function (i) {
         var p = pt(i, score); return p[0].toFixed(1) + ',' + p[1].toFixed(1);
       }).join(' ');
     }
-    var axes = [0, 1, 2, 3, 4].map(function (i) {
+    var axes = [0, 1, 2, 3, 4, 5].map(function (i) {
       var p = pt(i, 100);
       return '<line x1="' + cx + '" y1="' + cy + '" x2="' + p[0].toFixed(1) + '" y2="' + p[1].toFixed(1) + '" stroke="#e5e7eb"/>';
     }).join('');
@@ -11697,7 +11697,7 @@
       return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="middle" font-size="14" font-weight="700" fill="' + colors[i] + '">' + labels[i] + ' ' + s + '</text>';
     }).join('');
     return head +
-      '<svg viewBox="0 0 320 260" width="100%" height="260" role="img" aria-label="ATK DEF GK ATT COM 오각형">' +
+      '<svg viewBox="0 0 320 260" width="100%" height="260" role="img" aria-label="ATK MID DEF GK ATT COM 육각형">' +
       '<polygon points="' + ring(100) + '" fill="none" stroke="#e5e7eb"/>' +
       '<polygon points="' + ring(75) + '" fill="none" stroke="#e5e7eb"/>' +
       '<polygon points="' + ring(50) + '" fill="none" stroke="#e5e7eb"/>' + axes +
@@ -11705,7 +11705,7 @@
       '" fill="rgba(167,139,250,.35)" stroke="#8b5cf6" stroke-width="2" stroke-linejoin="round"/>' +
       dots + texts + '</svg></div>';
   }
-  /* ===== 선수 지표 오각형 끝 ===== */
+  /* ===== 선수 지표 육각형 끝 ===== */
 
   var lastShare = '';
 
@@ -11862,6 +11862,7 @@
       if (sm.length < 3 || myPlayed < need) { radar = { lack: true, need: need }; return; }
       // 수비 재료: 참가한 경기 쿼터의 팀 실점·무실점 (쿼터 시작 배치 정보가 없어 경기 단위)
       var defQBy = {}, concededBy = {}, cleanBy = {};
+      var assistBy = {}, involvedBy = {}, teamGoalsBy = {};
       sm.forEach(function (m) {
         var ids = [];
         (m.participantIds || []).forEach(function (id) { if (Number(id) && ids.indexOf(Number(id)) < 0) ids.push(Number(id)); });
@@ -11872,11 +11873,25 @@
           else if (t && String(m.team2).replace(/\s/g, '') === t + '팀') side = 2;
           else if (t && m.external) side = 1;
           if (!side) return;
+          teamGoalsBy[id] = (teamGoalsBy[id] || 0) + (side === 1 ? Number(m.score1) || 0 : Number(m.score2) || 0);
           (m.quarters || []).forEach(function (q) {
             var conceded = side === 1 ? Number(q.score2) || 0 : Number(q.score1) || 0;
             defQBy[id] = (defQBy[id] || 0) + 1;
             concededBy[id] = (concededBy[id] || 0) + conceded;
             if (conceded === 0) cleanBy[id] = (cleanBy[id] || 0) + 1;
+          });
+        });
+      });
+      sm.forEach(function (m) {
+        goalsOf(m).forEach(function (x) {
+          var involved = {};
+          if (Number(x.scorerId) && x.scorer !== '게스트' && x.scorer !== '자책골') involved[Number(x.scorerId)] = 1;
+          if (Number(x.assisterId)) {
+            assistBy[Number(x.assisterId)] = (assistBy[Number(x.assisterId)] || 0) + 1;
+            involved[Number(x.assisterId)] = 1;
+          }
+          Object.keys(involved).forEach(function (id) {
+            involvedBy[id] = (involvedBy[id] || 0) + 1;
           });
         });
       });
@@ -11895,11 +11910,13 @@
       var myIdx = -1;
       pool.forEach(function (p, i) { if (myIdx < 0 && isMe(p.memberId, p.name)) myIdx = i; });
       if (myIdx < 0 || pool.length < 5) { radar = { lack: true, need: need }; return; }
-      var attackRaw = [], concededRaw = [], cleanRaw = [], defVoteRaw = [],
+      var attackRaw = [], assistRaw = [], involveRaw = [], concededRaw = [], cleanRaw = [], defVoteRaw = [],
         keeperRaw = [], sincereRaw = [], devotionRaw = [];
       pool.forEach(function (p) {
         var id = Number(p.memberId), played = playedBy[id] || 0;
         attackRaw.push(played ? (pointBy[id] || 0) / played : 0);
+        assistRaw.push(played ? (assistBy[id] || 0) / played : 0);
+        involveRaw.push(teamGoalsBy[id] ? Math.min(1, (involvedBy[id] || 0) / teamGoalsBy[id]) : null);
         concededRaw.push(defQBy[id] ? (concededBy[id] || 0) / defQBy[id] : null);
         cleanRaw.push(defQBy[id] ? (cleanBy[id] || 0) / defQBy[id] : null);
         defVoteRaw.push(played ? (defVoteBy[id] || 0) / played : 0);
@@ -11916,7 +11933,10 @@
       var zClean = fcRadarZ(fillNull(cleanRaw));
       var zDefVote = fcRadarZ(defVoteRaw);
       var defenseRaw = pool.map(function (_, i) { return (-zConceded[i] + zClean[i] + zDefVote[i]) / 3; });
-      radar = { scores: fcRadarScores([attackRaw, defenseRaw, keeperRaw, sincereRaw, devotionRaw], myIdx) };
+      var zAssist = fcRadarZ(assistRaw);
+      var zInvolve = fcRadarZ(fillNull(involveRaw));
+      var midRaw = pool.map(function (_, i) { return (zAssist[i] + zInvolve[i]) / 2; });
+      radar = { scores: fcRadarScores([attackRaw, midRaw, defenseRaw, keeperRaw, sincereRaw, devotionRaw], myIdx) };
     })();
 
     var rs = ready ? {
