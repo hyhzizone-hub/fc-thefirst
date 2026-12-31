@@ -1003,7 +1003,7 @@
         </div>
 
         <div class="bg-gradient-to-r from-orange-500 to-rose-500 text-white p-4 rounded-2xl shadow-md">
-          <h3 id="rs-title" class="text-xs font-semibold text-orange-100 uppercase tracking-wider">득점 순위</h3>
+          <h3 id="rs-title" class="text-xs font-semibold text-orange-100 uppercase tracking-wider">GOAL 순위</h3>
           <p id="rs-summary" class="text-lg font-extrabold mt-1">-</p>
         </div>
         <div class="bg-white p-4 rounded-2xl shadow-sm">
@@ -1562,7 +1562,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.117';
+    var FC_BUILD = 'rev.118';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -5307,7 +5307,7 @@
       document.getElementById('basis-total').className = 'py-2 rounded-lg transition ' +
         (total ? 'bg-white text-blue-900 shadow-sm' : 'text-gray-500 hover:text-gray-700');
 
-      const titles = { goal: '득점 순위', assist: '도움 순위', attack: '쿼터당 공격포인트 순위', mom: 'M.O.M 순위', posFW: 'FW 점수 순위', posMF: 'MF 점수 순위', posDF: 'DF 점수 순위', posGK: 'GK 점수 순위', devotion: '헌신 순위 (GK·심판 1점 + 카풀 운전 0.5점)' };
+      const titles = { goal: 'GOAL 순위', assist: 'AST 순위', attack: 'AP/Q 순위', mom: 'M.O.M 순위', posFW: 'FW 점수 순위', posMF: 'MF 점수 순위', posDF: 'DF 점수 순위', posGK: 'GK 점수 순위', devotion: 'COM 순위 (GK·심판 1점 + 카풀 운전 0.5점)' };
       const scope = POS_SUBS.includes(statsSub) ? `${selectedYear} 시즌` : (total ? '통산' : `${selectedYear} 시즌`);
       document.getElementById('rs-title').textContent = `${scope} · ${titles[statsSub] || ''}`;
 
@@ -12497,7 +12497,7 @@
       log.push({ m: m, g: g, a: a, mom: isMom, def: isDef, gka: cleanQ, res: res });
     });
 
-    // 연속 출전 (시즌 경기 기준)
+    // 연속 ATT (시즌 경기 기준)
     var cur = 0, best = 0;
     sm.forEach(function (m) {
       if (inMatch(m)) { cur++; if (cur > best) best = cur; } else cur = 0;
@@ -12513,12 +12513,11 @@
       return (list || []).filter(function (x) { return isMe(x.memberId, x.name); })[0] || {};
     }
     // 하이라이트 순위: 시즌 경기 기록에서 회원번호 기준으로 셈 (게스트는 번호가 없어 빠짐)
-    var playedBy = {}, pointBy = {}, multiBy = {}, hatBy = {}, curBy = {}, bestBy = {};
+    var multiBy = {}, hatBy = {}, curBy = {}, bestBy = {};
     sm.forEach(function (m) {
       var inIds = {};
       (m.participantIds || []).forEach(function (id) { if (Number(id)) inIds[Number(id)] = 1; });
       Object.keys(inIds).forEach(function (id) {
-        playedBy[id] = (playedBy[id] || 0) + 1;
         curBy[id] = (curBy[id] || 0) + 1;
         if (curBy[id] > (bestBy[id] || 0)) bestBy[id] = curBy[id];
       });
@@ -12527,9 +12526,7 @@
       goalsOf(m).forEach(function (x) {
         if (Number(x.scorerId) && x.scorer !== '게스트' && x.scorer !== '자책골') {
           goalCnt[x.scorerId] = (goalCnt[x.scorerId] || 0) + 1;
-          pointBy[x.scorerId] = (pointBy[x.scorerId] || 0) + 1;
         }
-        if (Number(x.assisterId)) pointBy[x.assisterId] = (pointBy[x.assisterId] || 0) + 1;
       });
       Object.keys(goalCnt).forEach(function (id) {
         if (goalCnt[id] >= 2) multiBy[id] = (multiBy[id] || 0) + 1;
@@ -12541,20 +12538,6 @@
         return { memberId: Number(id), year: fn ? fn(id) : map[id] };
       });
     }
-    // 경기당 공격P 순위는 전체 경기의 50% 이상 출전한 회원끼리만 (홀수면 올림)
-    var perNeed = Math.ceil(sm.length / 2);
-    var perVals = (players || []).filter(function (p) {
-      return !p.isGuest && !p.isCompanion && Number(p.memberId) &&
-        sm.length > 0 && (playedBy[p.memberId] || 0) >= perNeed;
-    }).map(function (p) {
-      var id = Number(p.memberId);
-      return { memberId: id, year: playedBy[id] ? Math.round((pointBy[id] || 0) / playedBy[id] * 10000) / 10000 : 0 };
-    });
-    var myPlayed = myId ? (playedBy[myId] || 0) : mine.length;
-    var perRank = (sm.length > 0 && myPlayed >= perNeed)
-      ? rankIn(perVals, 'year', perVals.map(function (x) { return x.memberId; }))
-      : { below: true };
-
 
     /* ----- 선수 지표: 이미 불러온 경기·통계로만 계산 (추가 요청 없음) ----- */
     var radar = { loading: true };
@@ -12588,7 +12571,6 @@
 
     var myMapId = myId || Number(me.memberId) || 0;
     var myPQ = radarMaps ? (radarMaps.playedQBy[myMapId] || 0) : 0;
-    var myDQ = radarMaps ? (radarMaps.defQBy[myMapId] || 0) : 0;
     function rateList(numBy, denBy, invert) {
       var list = [], pool = [];
       (players || []).forEach(function (p) {
@@ -12607,7 +12589,17 @@
       Object.keys(radarMaps.assistBy || {}).forEach(function (id) { apNumBy[id] = (apNumBy[id] || 0) + radarMaps.assistBy[id]; });
     }
     var apRates = rateList(apNumBy, radarMaps ? radarMaps.playedQBy : {}, false);
-    var gaRates = rateList(radarMaps ? radarMaps.concededBy : {}, radarMaps ? radarMaps.defQBy : {}, true);
+    // AP/Q 최소 출전: 통계 순위와 같이 전체 쿼터의 50% 이상 (홀수면 올림)
+    var apQuarterNum = (ready && recordStats.quarterCount != null)
+      ? Number(recordStats.quarterCount) || 0
+      : sm.reduce(function (acc, m) { return acc + ((m.quarters || []).length); }, 0);
+    var apNeed = Math.ceil(apQuarterNum / 2);
+    if (radarMaps) {
+      apRates.list = apRates.list.filter(function (x) {
+        return apQuarterNum > 0 && ((radarMaps.playedQBy || {})[x.memberId] || 0) >= apNeed;
+      });
+      apRates.pool = apRates.list.map(function (x) { return x.memberId; });
+    }
     var defPtsList = [], defPtsPool = [], quarterList = [], quarterPool = [];
     if (radarMaps) {
       (players || []).forEach(function (p) {
@@ -12632,15 +12624,13 @@
       defRank: ready ? rankIn(recordStats.defender, 'year') : null,
       gkaRank: ready ? rankIn(recordStats.keeper, 'year') : null,
       devRank: ready ? rankIn(recordStats.devotion, 'year') : null,
-      perRank: perRank,
       multiRank: rankIn(byList(multiBy), 'year'),
       hatRank: rankIn(byList(hatBy), 'year'),
       streakRank: rankIn(byList(bestBy), 'year'),
       rs: rs, radar: radar,
       apQ: radarMaps ? (myPQ ? Math.round(((radarMaps.goalBy[myMapId] || 0) + (radarMaps.assistBy[myMapId] || 0)) / myPQ * 100) / 100 : 0) : null,
-      apQRank: !radarMaps ? null : (myPQ ? rankIn(apRates.list, 'year', apRates.pool) : { below: true }),
-      gaQ: radarMaps ? (myDQ ? Math.round((radarMaps.concededBy[myMapId] || 0) / myDQ * 100) / 100 : 0) : null,
-      gaQRank: !radarMaps ? null : (myDQ ? rankIn(gaRates.list, 'year', gaRates.pool) : { below: true }),
+      apQRank: !radarMaps ? null
+        : (apQuarterNum > 0 && myPQ >= apNeed ? rankIn(apRates.list, 'year', apRates.pool) : { below: true }),
       defP: radarMaps ? ((radarMaps.defPtsBy || {})[myMapId] || 0) : null,
       defPRank: radarMaps ? rankIn(defPtsList, 'year', defPtsPool) : null,
       fromPartner: topPairs(fromPartner), toPartner: topPairs(toPartner)
@@ -12735,7 +12725,7 @@
           '<p class="text-xs font-extrabold text-gray-600">' + rankTxt(d.attRank) + '</p></div>' +
         '</div>' +
         '<div class="h-2.5 bg-white/70 rounded-full mt-3 overflow-hidden"><div style="width:' + Math.min(100, rate) + '%;background:linear-gradient(90deg,#ef4444,#b91c1c)" class="h-full rounded-full"></div></div>' +
-        '<p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-fire text-orange-400 mr-1"></i>연속 출전 ' + d.streakNow + ' · 최고 ' + d.streakBest + ' <span class="font-bold text-gray-500">(최고 ' + rankTxt(d.streakRank) + ')</span></p>' +
+        '<p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-fire text-orange-400 mr-1"></i>연속 ATT ' + d.streakNow + ' · 최고 ' + d.streakBest + ' <span class="font-bold text-gray-500">(최고 ' + rankTxt(d.streakRank) + ')</span></p>' +
       '</div>';
 
     var tiles = '<div class="grid grid-cols-2 gap-2">' +
@@ -12748,12 +12738,11 @@
       tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', 'COM', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ), d.devRank, 'GK·심판·카풀 운전 합산', 'bg-rose-50') +
       '</div>';
 
-    var per = d.played ? Math.round((d.goals + d.assists) / d.played * 100) / 100 : 0;
     var fun =
       '<div class="bg-amber-50 rounded-2xl shadow-sm p-4 space-y-2">' +
         '<h4 class="text-sm font-bold text-gray-800"><i class="fa-solid fa-wand-magic-sparkles text-amber-500 mr-1.5"></i>이번 시즌 하이라이트</h4>' +
         '<div class="grid grid-cols-3 gap-2 text-center">' +
-          fs('경기당 공격P', per, d.perRank) + fs('멀티골 경기', d.multi, d.multiRank) + fs('해트트릭', d.hat, d.hatRank) +
+          fs('AP/Q', d.apQ == null ? '-' : d.apQ.toFixed(2), d.apQRank) + fs('멀티골 경기', d.multi, d.multiRank) + fs('해트트릭', d.hat, d.hatRank) +
         '</div>' +
         (d.known ? '<p class="text-xs text-gray-500 text-center pt-1">내 팀 기준 <b class="text-gray-900">' + d.W + '승 ' + d.D + '무 ' + d.L + '패</b> <span class="text-gray-400">(팀 이름이 1팀/2팀인 경기만)</span></p>' : '') +
         pairHtml('나에게 도움을 준 선수', d.fromPartner, '<i class="fa-solid fa-handshake-angle text-sky-500"></i>') +
