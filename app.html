@@ -1561,7 +1561,7 @@
     let memberView = 'active';       // 명단 회원 구분: 'active'(활동 회원) | 'all'(휴면 포함 전체) | 'dormant'(휴면만)
     let currentUser = null;
     // 리비전: 반영할 때마다 1씩 올려 최상단 타이틀 오른쪽 표시로 반영 확인
-    var FC_BUILD = 'rev.75';
+    var FC_BUILD = 'rev.76';
     window.FC_BUILD = FC_BUILD;
     (function () { var el = document.getElementById('fc-build'); if (el) el.textContent = FC_BUILD; })();
     // 선택 칸(감독·포지션 등)을 누른 채 스크롤하면 이름 목록이 떠 버렸다.
@@ -6376,6 +6376,7 @@
           <span class="text-[10px] text-white font-extrabold drop-shadow mt-1 px-1.5 py-0.2 rounded bg-black/50 whitespace-nowrap">
             ${esc(assignedName ? fSlotLabel(slotId) : posLabel)}
           </span>
+          <span data-pos-score="${slotId}" class="hidden text-[10px] text-white font-extrabold mt-0.5 px-1.5 rounded bg-violet-600/90 whitespace-nowrap"></span>
           ${subName ? `<span class="text-[9px] text-white font-bold mt-0.5 px-1.5 rounded bg-sky-600/85 whitespace-nowrap"><i class="fa-solid fa-rotate mr-0.5"></i>${esc(fSlotLabel('_s_' + slotId))}</span>` : ''}
         `;
         return slot;
@@ -11664,6 +11665,177 @@
       return Math.max(50, Math.min(100, Math.round(75 + 10 * z)));
     });
   }
+  /* ----- 포지션별 종합 점수: ATK·MID·DEF·GK만, ATT·COM 제외 ----- */
+  var FC_POS_W = {
+    ST: [0.7, 0.3, 0, 0], LW: [0.6, 0.4, 0, 0], RW: [0.6, 0.4, 0, 0], FW: [0.7, 0.3, 0, 0],
+    CAM: [0.35, 0.65, 0, 0], AMF: [0.35, 0.65, 0, 0],
+    CM: [0.15, 0.6, 0.25, 0], LM: [0.3, 0.55, 0.15, 0], RM: [0.3, 0.55, 0.15, 0], MF: [0.2, 0.55, 0.25, 0],
+    CDM: [0, 0.4, 0.6, 0], LWB: [0.1, 0.3, 0.6, 0], RWB: [0.1, 0.3, 0.6, 0],
+    CB: [0, 0.15, 0.85, 0], LB: [0.1, 0.25, 0.65, 0], RB: [0.1, 0.25, 0.65, 0], DF: [0, 0.2, 0.8, 0],
+    GK: [0, 0, 0, 1]
+  };
+  function fcPosScore(scores, pos) {
+    var w = FC_POS_W[pos];
+    if (!w || !scores) return null;
+    var v = w[0] * scores[0] + w[1] * scores[1] + w[2] * scores[2] + w[3] * scores[3];
+    return Math.max(50, Math.min(100, Math.round(v)));
+  }
+  function fcGroupPosHtml(scores) {
+    var items = [
+      ['공격수', 'FW', '#dc2626', '#fef2f2'], ['미드필더', 'MF', '#0284c7', '#f0f9ff'],
+      ['수비수', 'DF', '#2563eb', '#eff6ff'], ['골키퍼', 'GK', '#ca8a04', '#fffbeb']
+    ];
+    return '<div class="grid grid-cols-4 gap-2 mt-2">' + items.map(function (it) {
+      return '<div class="rounded-xl py-2 text-center" style="background:' + it[3] + '">' +
+        '<p class="text-[11px] font-bold" style="color:' + it[2] + '">' + it[0] + '</p>' +
+        '<p class="text-lg font-extrabold text-gray-900">' + fcPosScore(scores, it[1]) + '</p></div>';
+    }).join('') + '</div>';
+  }
+  // 시즌 경기 목록으로 기준 충족 회원 전원의 여섯 지표를 한 번에 계산
+  function fcRadarAll(sm) {
+    var playedBy = {}, pointBy = {}, assistBy = {}, involvedBy = {}, teamGoalsBy = {};
+    var defQBy = {}, concededBy = {}, cleanBy = {};
+    sm.forEach(function (m) {
+      var ids = [];
+      (m.participantIds || []).forEach(function (id) { if (Number(id) && ids.indexOf(Number(id)) < 0) ids.push(Number(id)); });
+      ids.forEach(function (id) {
+        playedBy[id] = (playedBy[id] || 0) + 1;
+        var t = m.teamOfById ? String(m.teamOfById[id] || '').replace(/[^12]/g, '') : '';
+        var side = 0;
+        if (t && String(m.team1).replace(/\s/g, '') === t + '팀') side = 1;
+        else if (t && String(m.team2).replace(/\s/g, '') === t + '팀') side = 2;
+        else if (t && m.external) side = 1;
+        if (!side) return;
+        teamGoalsBy[id] = (teamGoalsBy[id] || 0) + (side === 1 ? Number(m.score1) || 0 : Number(m.score2) || 0);
+        (m.quarters || []).forEach(function (q) {
+          var conceded = side === 1 ? Number(q.score2) || 0 : Number(q.score1) || 0;
+          defQBy[id] = (defQBy[id] || 0) + 1;
+          concededBy[id] = (concededBy[id] || 0) + conceded;
+          if (conceded === 0) cleanBy[id] = (cleanBy[id] || 0) + 1;
+        });
+      });
+      goalsOf(m).forEach(function (x) {
+        var involved = {};
+        if (Number(x.scorerId) && x.scorer !== '게스트' && x.scorer !== '자책골') {
+          involved[Number(x.scorerId)] = 1;
+          pointBy[x.scorerId] = (pointBy[x.scorerId] || 0) + 1;
+        }
+        if (Number(x.assisterId)) {
+          assistBy[Number(x.assisterId)] = (assistBy[Number(x.assisterId)] || 0) + 1;
+          pointBy[x.assisterId] = (pointBy[x.assisterId] || 0) + 1;
+          involved[Number(x.assisterId)] = 1;
+        }
+        Object.keys(involved).forEach(function (id) { involvedBy[id] = (involvedBy[id] || 0) + 1; });
+      });
+    });
+    function yearMap(list) {
+      var map = {};
+      (list || []).forEach(function (x) { if (Number(x.memberId)) map[Number(x.memberId)] = Number(x.year) || 0; });
+      return map;
+    }
+    var rs = (recordStats && String(recordStats.year) === String(selectedYear)) ? recordStats : {};
+    var defVoteBy = yearMap(rs.defender), keeperBy = yearMap(rs.keeper), devotionBy = yearMap(rs.devotion);
+    var need = Math.max(3, Math.ceil(sm.length * 0.3));
+    var pool = (players || []).filter(function (p) {
+      return !p.isGuest && !p.isCompanion && !p.dormant && Number(p.memberId) &&
+        (playedBy[p.memberId] || 0) >= need;
+    });
+    var out = { need: need, lack: sm.length < 3 || pool.length < 5, byId: {},
+      involvedBy: involvedBy, cleanBy: cleanBy, defQBy: defQBy, concededBy: concededBy, playedBy: playedBy };
+    if (out.lack) return out;
+    var attackRaw = [], assistRaw = [], involveRaw = [], concededRaw = [], cleanRaw = [], defVoteRaw = [],
+      keeperRaw = [], sincereRaw = [], devotionRaw = [];
+    pool.forEach(function (p) {
+      var id = Number(p.memberId), played = playedBy[id] || 0;
+      attackRaw.push(played ? (pointBy[id] || 0) / played : 0);
+      assistRaw.push(played ? (assistBy[id] || 0) / played : 0);
+      involveRaw.push(teamGoalsBy[id] ? Math.min(1, (involvedBy[id] || 0) / teamGoalsBy[id]) : null);
+      concededRaw.push(defQBy[id] ? (concededBy[id] || 0) / defQBy[id] : null);
+      cleanRaw.push(defQBy[id] ? (cleanBy[id] || 0) / defQBy[id] : null);
+      defVoteRaw.push(played ? (defVoteBy[id] || 0) / played : 0);
+      keeperRaw.push(keeperBy[id] || 0);
+      sincereRaw.push(Number(p.rate) || 0);
+      devotionRaw.push(devotionBy[id] || 0);
+    });
+    function fillNull(values) {
+      var known = values.filter(function (v) { return v != null; });
+      var avg = known.length ? known.reduce(function (a, v) { return a + v; }, 0) / known.length : 0;
+      return values.map(function (v) { return v == null ? avg : v; });
+    }
+    var zConceded = fcRadarZ(fillNull(concededRaw));
+    var zClean = fcRadarZ(fillNull(cleanRaw));
+    var zDefVote = fcRadarZ(defVoteRaw);
+    var defenseRaw = pool.map(function (_, i) { return (-zConceded[i] + zClean[i] + zDefVote[i]) / 3; });
+    var zAssist = fcRadarZ(assistRaw);
+    var zInvolve = fcRadarZ(fillNull(involveRaw));
+    var midRaw = pool.map(function (_, i) { return (zAssist[i] + zInvolve[i]) / 2; });
+    var zSets = [attackRaw, midRaw, defenseRaw, keeperRaw, sincereRaw, devotionRaw].map(fcRadarZ);
+    pool.forEach(function (p, i) {
+      out.byId[Number(p.memberId)] = zSets.map(function (z) {
+        return Math.max(50, Math.min(100, Math.round(75 + 10 * (z[i] || 0))));
+      });
+    });
+    return out;
+  }
+  // 전술 배치 점수: 자료가 아직 없으면 받아 온 뒤 다시 그린다
+  var fcPosCache = { key: '', byId: null };
+  var fcPosMs = null, fcPosMsYear = '', fcPosMsBusy = false, fcPosRetry = 0;
+  function fcPosRetrySoon() {
+    if (fcPosRetry >= 8) return;
+    fcPosRetry++;
+    setTimeout(function () {
+      try {
+        if (typeof currentView !== 'undefined' && currentView.indexOf('formation-') === 0 &&
+            typeof renderPitchSlots === 'function') renderPitchSlots();
+      } catch (e) {}
+    }, 1600);
+  }
+  window.fcSlotPosScore = function (slotId, pos) {
+    try {
+      if (!FC_POS_W[pos] || typeof fSlots !== 'function') return null;
+      var id = Number((fSlotIds() || {})[slotId]) || 0;
+      if (!id) {
+        var nm = fSlots()[slotId];
+        if (!nm) return null;
+        var hit = (players || []).filter(function (p) { return !p.isGuest && !p.isCompanion && p.name === nm; });
+        if (hit.length !== 1) return null;
+        id = Number(hit[0].memberId) || 0;
+        if (!id) return null;
+      }
+      var year = String(selectedYear);
+      var list = null;
+      if (typeof matchesLoadedYear !== 'undefined' && matchesLoadedYear === Number(year) && matches && matches.length) list = matches;
+      else if (fcPosMsYear === year && fcPosMs) list = fcPosMs;
+      var rsReady = !!(recordStats && String(recordStats.year) === year);
+      if (!list || !rsReady) {
+        if (!rsReady && typeof loadRecordStats === 'function') { try { loadRecordStats(); } catch (e) {} }
+        if (!list && !fcPosMsBusy && currentUser && currentUser.token) {
+          fcPosMsBusy = true;
+          google.script.run
+            .withSuccessHandler(function (res) {
+              fcPosMsBusy = false;
+              if (res && res.list) { fcPosMs = res.list; fcPosMsYear = year; fcPosCache.key = ''; }
+            })
+            .withFailureHandler(function () { fcPosMsBusy = false; })
+            .getMatches(currentUser.token, year);
+        }
+        fcPosRetrySoon();
+        return null;
+      }
+      fcPosRetry = 0;
+      var sm = list.filter(function (m) { return m.type !== '출석' && yearOf(m) === year; });
+      var key = year + '|' + sm.length + '|' + (sm.length ? sm[sm.length - 1].id : 0) + '|' +
+        (recordStats.matchCount || 0) + '|' + (players || []).length;
+      if (fcPosCache.key !== key) {
+        fcPosCache = { key: key, byId: fcRadarAll(sm).byId };
+      }
+      var scores = fcPosCache.byId[id];
+      return scores ? fcPosScore(scores, pos) : null;
+    } catch (e) { return null; }
+  };
+  window.fcPosScore = fcPosScore;
+  window.fcRadarAll = fcRadarAll;
+
   function fcRadarHtml(radar) {
     var head = '<div class="bg-white rounded-2xl shadow-sm p-4">' +
       '<h4 class="text-sm font-bold text-gray-800">선수 지표</h4>';
@@ -11703,7 +11875,7 @@
       '<polygon points="' + ring(50) + '" fill="none" stroke="#e5e7eb"/>' + axes +
       '<polygon points="' + radar.scores.map(function (s, i) { var p = pt(i, s); return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') +
       '" fill="rgba(167,139,250,.35)" stroke="#8b5cf6" stroke-width="2" stroke-linejoin="round"/>' +
-      dots + texts + '</svg></div>';
+      dots + texts + '</svg>' + fcGroupPosHtml(radar.scores) + '</div>';
   }
   /* ===== 선수 지표 육각형 끝 ===== */
 
@@ -11856,87 +12028,18 @@
 
     /* ----- 선수 지표: 이미 불러온 경기·통계로만 계산 (추가 요청 없음) ----- */
     var radar = { loading: true };
+    var radarMaps = null;
     (function () {
       if (!ready) return;
-      var need = Math.max(3, Math.ceil(sm.length * 0.3));
-      if (sm.length < 3 || myPlayed < need) { radar = { lack: true, need: need }; return; }
-      // 수비 재료: 참가한 경기 쿼터의 팀 실점·무실점 (쿼터 시작 배치 정보가 없어 경기 단위)
-      var defQBy = {}, concededBy = {}, cleanBy = {};
-      var assistBy = {}, involvedBy = {}, teamGoalsBy = {};
-      sm.forEach(function (m) {
-        var ids = [];
-        (m.participantIds || []).forEach(function (id) { if (Number(id) && ids.indexOf(Number(id)) < 0) ids.push(Number(id)); });
-        ids.forEach(function (id) {
-          var t = m.teamOfById ? String(m.teamOfById[id] || '').replace(/[^12]/g, '') : '';
-          var side = 0;
-          if (t && String(m.team1).replace(/\s/g, '') === t + '팀') side = 1;
-          else if (t && String(m.team2).replace(/\s/g, '') === t + '팀') side = 2;
-          else if (t && m.external) side = 1;
-          if (!side) return;
-          teamGoalsBy[id] = (teamGoalsBy[id] || 0) + (side === 1 ? Number(m.score1) || 0 : Number(m.score2) || 0);
-          (m.quarters || []).forEach(function (q) {
-            var conceded = side === 1 ? Number(q.score2) || 0 : Number(q.score1) || 0;
-            defQBy[id] = (defQBy[id] || 0) + 1;
-            concededBy[id] = (concededBy[id] || 0) + conceded;
-            if (conceded === 0) cleanBy[id] = (cleanBy[id] || 0) + 1;
-          });
-        });
-      });
-      sm.forEach(function (m) {
-        goalsOf(m).forEach(function (x) {
-          var involved = {};
-          if (Number(x.scorerId) && x.scorer !== '게스트' && x.scorer !== '자책골') involved[Number(x.scorerId)] = 1;
-          if (Number(x.assisterId)) {
-            assistBy[Number(x.assisterId)] = (assistBy[Number(x.assisterId)] || 0) + 1;
-            involved[Number(x.assisterId)] = 1;
-          }
-          Object.keys(involved).forEach(function (id) {
-            involvedBy[id] = (involvedBy[id] || 0) + 1;
-          });
-        });
-      });
-      function yearMap(list) {
-        var map = {};
-        (list || []).forEach(function (x) { if (Number(x.memberId)) map[Number(x.memberId)] = Number(x.year) || 0; });
-        return map;
+      var all = fcRadarAll(sm);
+      radarMaps = all;
+      var myScores = myId ? all.byId[myId] : null;
+      if (!myScores) {
+        var mp = (players || []).filter(function (p) { return !p.isGuest && isMe(p.memberId, p.name); })[0];
+        if (mp) myScores = all.byId[Number(mp.memberId)];
       }
-      var defVoteBy = yearMap(recordStats.defender);
-      var keeperBy = yearMap(recordStats.keeper);
-      var devotionBy = yearMap(recordStats.devotion);
-      var pool = (players || []).filter(function (p) {
-        return !p.isGuest && !p.isCompanion && !p.dormant && Number(p.memberId) &&
-          (playedBy[p.memberId] || 0) >= need;
-      });
-      var myIdx = -1;
-      pool.forEach(function (p, i) { if (myIdx < 0 && isMe(p.memberId, p.name)) myIdx = i; });
-      if (myIdx < 0 || pool.length < 5) { radar = { lack: true, need: need }; return; }
-      var attackRaw = [], assistRaw = [], involveRaw = [], concededRaw = [], cleanRaw = [], defVoteRaw = [],
-        keeperRaw = [], sincereRaw = [], devotionRaw = [];
-      pool.forEach(function (p) {
-        var id = Number(p.memberId), played = playedBy[id] || 0;
-        attackRaw.push(played ? (pointBy[id] || 0) / played : 0);
-        assistRaw.push(played ? (assistBy[id] || 0) / played : 0);
-        involveRaw.push(teamGoalsBy[id] ? Math.min(1, (involvedBy[id] || 0) / teamGoalsBy[id]) : null);
-        concededRaw.push(defQBy[id] ? (concededBy[id] || 0) / defQBy[id] : null);
-        cleanRaw.push(defQBy[id] ? (cleanBy[id] || 0) / defQBy[id] : null);
-        defVoteRaw.push(played ? (defVoteBy[id] || 0) / played : 0);
-        keeperRaw.push(keeperBy[id] || 0);
-        sincereRaw.push(Number(p.rate) || 0);
-        devotionRaw.push(devotionBy[id] || 0);
-      });
-      function fillNull(values) {
-        var known = values.filter(function (v) { return v != null; });
-        var avg = known.length ? known.reduce(function (a, v) { return a + v; }, 0) / known.length : 0;
-        return values.map(function (v) { return v == null ? avg : v; });
-      }
-      var zConceded = fcRadarZ(fillNull(concededRaw));
-      var zClean = fcRadarZ(fillNull(cleanRaw));
-      var zDefVote = fcRadarZ(defVoteRaw);
-      var defenseRaw = pool.map(function (_, i) { return (-zConceded[i] + zClean[i] + zDefVote[i]) / 3; });
-      var zAssist = fcRadarZ(assistRaw);
-      var zInvolve = fcRadarZ(fillNull(involveRaw));
-      var midRaw = pool.map(function (_, i) { return (zAssist[i] + zInvolve[i]) / 2; });
-      radar = { scores: fcRadarScores([attackRaw, midRaw, defenseRaw, keeperRaw, sincereRaw, devotionRaw], myIdx) };
+      if (all.lack || !myScores) { radar = { lack: true, need: all.need }; return; }
+      radar = { scores: myScores };
     })();
 
     var rs = ready ? {
@@ -11963,6 +12066,10 @@
       hatRank: rankIn(byList(hatBy), 'year'),
       streakRank: rankIn(byList(bestBy), 'year'),
       rs: rs, radar: radar,
+      midInvolved: radarMaps ? (radarMaps.involvedBy[myId] || 0) : null,
+      midRank: radarMaps ? rankIn(byList(radarMaps.involvedBy), 'year') : null,
+      defClean: radarMaps ? (radarMaps.cleanBy[myId] || 0) : null,
+      defCleanRank: radarMaps ? rankIn(byList(radarMaps.cleanBy), 'year') : null,
       fromPartner: topPairs(fromPartner), toPartner: topPairs(toPartner)
     };
   }
@@ -12061,8 +12168,10 @@
     var tiles = '<div class="grid grid-cols-2 gap-2">' +
       tile('<i class="fa-solid fa-futbol text-orange-500"></i>', '득점', d.goals + '골', d.goalRank, d.ready ? '통산 ' + (d.rs.goal.total || 0) + '골' : '', 'bg-orange-50') +
       tile('<i class="fa-solid fa-handshake-angle text-sky-500"></i>', '도움', d.assists + '도움', d.assistRank, d.ready ? '통산 ' + (d.rs.assist.total || 0) + '도움' : '', 'bg-sky-50') +
+      tile('<i class="fa-solid fa-link text-sky-500"></i>', '미드필더 · 득점 참여', d.midInvolved == null ? '-' : d.midInvolved + '회', d.midRank, '득점·도움으로 참여한 골', 'bg-sky-50') +
       tile('<i class="fa-solid fa-crown text-violet-500"></i>', 'M.O.M', d.mom + '회', d.momRank, d.ready ? '통산 ' + (d.rs.mom.total || 0) + '회' : '', 'bg-violet-50') +
       tile('<i class="fa-solid fa-shield-halved text-sky-600"></i>', '오늘의 수비수', d.defA + '회', d.defRank, d.ready ? '통산 ' + (d.rs.def.total || 0) + '회' : '', 'bg-blue-50') +
+      tile('<i class="fa-solid fa-lock text-blue-600"></i>', '수비 · 무실점 쿼터', d.defClean == null ? '-' : d.defClean + '쿼터', d.defCleanRank, '참가 경기 기준', 'bg-blue-50') +
       tile('<i class="fa-solid fa-hand text-emerald-600"></i>', '골키퍼', d.gkA + '점', d.gkaRank, d.ready ? '통산 ' + (d.rs.gka.total || 0) + '점' : '', 'bg-emerald-50') +
       tile('<i class="fa-solid fa-hand-holding-heart text-emerald-500"></i>', '헌신 (GK·심판·카풀)', (d.rs.dev.year != null && d.ready ? d.rs.dev.year : d.gkQ + d.refQ) + '점', d.devRank, 'GK ' + (d.ready ? (d.rs.dev.gkYear || 0) : d.gkQ) + ' · 심판 ' + (d.ready ? (d.rs.dev.refYear || 0) : d.refQ) + ' · 카풀 ' + (d.ready ? (d.rs.dev.cpYear || 0) : 0), 'bg-rose-50') +
       '</div>';
@@ -13033,6 +13142,13 @@
         var m = String(v).split(',');
         return { x: parseFloat(m[0]) || 0, y: parseFloat(m[1]) || 0 };
       }
+      function fillScore(child, id, pos) {
+        var el = child.querySelector('[data-pos-score]');
+        if (!el) return;
+        var sc = window.fcSlotPosScore ? window.fcSlotPosScore(id, pos) : null;
+        if (sc == null) { el.classList.add('hidden'); el.textContent = ''; }
+        else { el.textContent = sc; el.classList.remove('hidden'); }
+      }
       function relabel() {
         var pr = pitch.getBoundingClientRect();
         if (!pr.width || !pr.height) return;
@@ -13044,7 +13160,7 @@
             var c = child.querySelector('.rounded-full');
             if (!c) return;
             if (!c.getAttribute('data-base')) c.setAttribute('data-base', row[1]);   // 원래 포지션은 따로 기억
-            if (row[2] < 0) { c.title = 'GK'; return; }
+            if (row[2] < 0) { c.title = 'GK'; fillScore(child, row[1] + '_' + (i + 1), 'GK'); return; }
             var id = row[1] + '_' + (i + 1);
             // 위·아래로 옮긴 만큼(경기장 높이의 약 11%마다) 한 단계씩
             var lv = Math.max(0, Math.min(4, row[2] - Math.round(offOf(slots, id).y / 11)));
@@ -13056,6 +13172,7 @@
             if (c.textContent !== name) c.textContent = name;
             c.title = name;
             c.style.fontSize = name.length >= 3 ? '10px' : '';
+            fillScore(child, id, name);
           });
         });
       }
